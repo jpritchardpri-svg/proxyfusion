@@ -40,7 +40,7 @@
         <thead>
         <tr>
             <th data-sort="string">Username</th>
-            <th data-sort="string">Active</th>
+            <th data-sort="string">Connection Setting</th>
             <th data-sort="number">Default HG</th>
             <th data-sort="string">Schema</th>
             <th data-sort="number">Max Conn</th>
@@ -56,7 +56,7 @@
         <?php foreach ($users as $user): ?>
             <tr>
                 <td><strong><?= e((string) $user['username']) ?></strong></td>
-                <td><?= status_badge($user['active'] ? 'Active' : 'Disabled', $user['active'] ? 'online' : 'offline') ?></td>
+                <td><?= e(user_connection_setting_label((bool) $user['active'])) ?></td>
                 <td><?= (int) $user['default_hostgroup'] ?></td>
                 <td><?= e((string) ($user['default_schema'] ?? '')) ?></td>
                 <td><?= (int) $user['max_connections'] ?></td>

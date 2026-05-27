@@ -141,11 +141,46 @@ function status_badge(string $label, string $type = 'neutral'): string
  */
 function server_status_class(string $status): string
 {
-    return match (strtoupper($status)) {
+    return match (strtoupper(trim($status))) {
         'ONLINE' => 'online',
-        'SHUNNED', 'OFFLINE_SOFT', 'OFFLINE_HARD' => 'offline',
+        'SHUNNED', 'OFFLINE_SOFT', 'OFFLINE_HARD', 'OFFLINE' => 'offline',
+        'UNKNOWN', 'NO DATA' => 'neutral',
         default => 'warning',
     };
+}
+
+/**
+ * Plain-text label for a mysql_users active flag (configuration, not live connectivity).
+ */
+function user_connection_setting_label(bool $active): string
+{
+    return $active ? 'Enabled' : 'Disabled';
+}
+
+/**
+ * Live frontend user connectivity based on stats_mysql_users connection counts.
+ *
+ * @return array{label: string, type: string}
+ */
+function user_live_status(bool $active, int $connections): array
+{
+    if (!$active) {
+        return ['label' => 'Disabled', 'type' => 'offline'];
+    }
+
+    if ($connections > 0) {
+        return ['label' => 'Connected', 'type' => 'online'];
+    }
+
+    return ['label' => 'Idle', 'type' => 'neutral'];
+}
+
+/**
+ * Badge for disk vs runtime configuration sync state.
+ */
+function config_sync_badge(bool $synced): string
+{
+    return status_badge($synced ? 'Synced' : 'Out of sync', $synced ? 'neutral' : 'warning');
 }
 
 /**

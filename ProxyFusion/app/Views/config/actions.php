@@ -76,7 +76,7 @@ $groupedActions = [
                         <span>Disk: <strong><?= (int) $status['disk'] ?></strong></span>
                         <span>Runtime: <strong><?= (int) $status['runtime'] ?></strong></span>
                     </div>
-                    <?= status_badge($status['synced'] ? 'Synced' : 'Out of sync', $status['synced'] ? 'online' : 'warning') ?>
+                    <?= config_sync_badge((bool) $status['synced']) ?>
                 </div>
             <?php endforeach; ?>
         </div>

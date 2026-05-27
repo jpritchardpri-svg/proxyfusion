@@ -17,6 +17,9 @@ use Throwable;
  */
 final class DashboardModel
 {
+    /** @var array<int, array<string, mixed>>|null */
+    private ?array $backendServersCache = null;
+
     /**
      * @return array{data: array<string, mixed>, errors: list<string>}
      */
@@ -134,8 +137,12 @@ final class DashboardModel
      */
     public function getBackendServers(): array
     {
+        if ($this->backendServersCache !== null) {
+            return $this->backendServersCache;
+        }
+
         try {
-            return Database::fetchAll(
+            $servers = Database::fetchAll(
                 'SELECT hostgroup_id, hostname, port, status, weight, compression,
                         max_connections, max_replication_lag, use_ssl, max_latency_ms,
                         comment
@@ -143,12 +150,16 @@ final class DashboardModel
                  ORDER BY hostgroup_id ASC, hostname ASC, port ASC'
             );
         } catch (PDOException) {
-            return Database::fetchAll(
+            $servers = Database::fetchAll(
                 'SELECT hostgroup_id, hostname, port, status, weight, max_connections, comment
                  FROM runtime_mysql_servers
                  ORDER BY hostgroup_id ASC, hostname ASC, port ASC'
             );
         }
+
+        $this->backendServersCache = $this->attachServerLiveStatus($servers);
+
+        return $this->backendServersCache;
     }
 
     /**
@@ -156,27 +167,32 @@ final class DashboardModel
      */
     public function getHostgroups(): array
     {
-        $servers = Database::fetchAll(
-            'SELECT DISTINCT hostgroup_id,
-                    COUNT(*) AS server_count,
-                    SUM(CASE WHEN status = \'ONLINE\' THEN 1 ELSE 0 END) AS online_count
-             FROM runtime_mysql_servers
-             GROUP BY hostgroup_id
-             ORDER BY hostgroup_id ASC'
-        );
-
-        if ($servers !== []) {
-            return $servers;
+        $servers = $this->getBackendServers();
+        if ($servers === []) {
+            return [];
         }
 
-        return Database::fetchAll(
-            'SELECT DISTINCT hostgroup_id,
-                    COUNT(*) AS server_count,
-                    SUM(CASE WHEN status = \'ONLINE\' THEN 1 ELSE 0 END) AS online_count
-             FROM mysql_servers
-             GROUP BY hostgroup_id
-             ORDER BY hostgroup_id ASC'
-        );
+        /** @var array<int, array{hostgroup_id: int, server_count: int, online_count: int}> $groups */
+        $groups = [];
+        foreach ($servers as $server) {
+            $hostgroupId = (int) $server['hostgroup_id'];
+            if (!isset($groups[$hostgroupId])) {
+                $groups[$hostgroupId] = [
+                    'hostgroup_id' => $hostgroupId,
+                    'server_count' => 0,
+                    'online_count' => 0,
+                ];
+            }
+
+            $groups[$hostgroupId]['server_count']++;
+            if (strtoupper((string) ($server['live_status'] ?? '')) === 'ONLINE') {
+                $groups[$hostgroupId]['online_count']++;
+            }
+        }
+
+        ksort($groups);
+
+        return array_values($groups);
     }
 
     /**
@@ -312,5 +328,67 @@ final class DashboardModel
         unset($row);
 
         return $rows;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $servers
+     * @return array<int, array<string, mixed>>
+     */
+    private function attachServerLiveStatus(array $servers): array
+    {
+        if ($servers === []) {
+            return [];
+        }
+
+        $poolIndex = [];
+        foreach (Database::fetchAll(
+            'SELECT hostgroup, srv_host, srv_port, status, ConnUsed, ConnFree, Latency_us
+             FROM stats_mysql_connection_pool'
+        ) as $poolRow) {
+            $poolIndex[$this->serverKey(
+                (int) $poolRow['hostgroup'],
+                (string) $poolRow['srv_host'],
+                (int) $poolRow['srv_port']
+            )] = $poolRow;
+        }
+
+        $configIndex = [];
+        foreach (Database::fetchAll(
+            'SELECT hostgroup_id, hostname, port, status FROM mysql_servers'
+        ) as $configRow) {
+            $configIndex[$this->serverKey(
+                (int) $configRow['hostgroup_id'],
+                (string) $configRow['hostname'],
+                (int) $configRow['port']
+            )] = $configRow;
+        }
+
+        foreach ($servers as &$server) {
+            $key = $this->serverKey(
+                (int) $server['hostgroup_id'],
+                (string) $server['hostname'],
+                (int) $server['port']
+            );
+            $pool = $poolIndex[$key] ?? null;
+            $config = $configIndex[$key] ?? null;
+
+            $server['live_status'] = $pool !== null
+                ? (string) $pool['status']
+                : 'NO DATA';
+            $server['configured_status'] = $config !== null
+                ? (string) $config['status']
+                : (string) ($server['status'] ?? 'ONLINE');
+            $server['conn_used'] = $pool !== null ? (int) $pool['ConnUsed'] : 0;
+            $server['conn_free'] = $pool !== null ? (int) $pool['ConnFree'] : 0;
+            $server['latency_us'] = $pool !== null ? (int) $pool['Latency_us'] : 0;
+        }
+        unset($server);
+
+        return $servers;
+    }
+
+    private function serverKey(int $hostgroupId, string $hostname, int $port): string
+    {
+        return sprintf('%d|%s|%d', $hostgroupId, $hostname, $port);
     }
 }

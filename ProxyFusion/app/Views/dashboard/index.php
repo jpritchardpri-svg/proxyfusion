@@ -84,7 +84,7 @@
                         <span>Disk: <strong><?= (int) $status['disk'] ?></strong></span>
                         <span>Runtime: <strong><?= (int) $status['runtime'] ?></strong></span>
                     </div>
-                    <?= status_badge($status['synced'] ? 'Synced' : 'Out of sync', $status['synced'] ? 'online' : 'warning') ?>
+                    <?= config_sync_badge((bool) $status['synced']) ?>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -92,6 +92,7 @@
 
     <section class="section">
         <h2>Backend Servers</h2>
+        <p class="text-muted">Status reflects live monitor and pool statistics. Config status is the configured mysql_servers setting.</p>
         <div class="table-wrap">
             <table class="data-table sortable">
                 <thead>
@@ -100,6 +101,8 @@
                     <th data-sort="string">Hostname</th>
                     <th data-sort="number">Port</th>
                     <th data-sort="string">Status</th>
+                    <th data-sort="string">Config Status</th>
+                    <th data-sort="number">Pool Used</th>
                     <th data-sort="number">Weight</th>
                     <th data-sort="number">Max Conn</th>
                     <th>Comment</th>
@@ -111,7 +114,9 @@
                         <td><?= (int) $server['hostgroup_id'] ?></td>
                         <td><?= e((string) $server['hostname']) ?></td>
                         <td><?= (int) $server['port'] ?></td>
-                        <td><?= status_badge((string) $server['status'], server_status_class((string) $server['status'])) ?></td>
+                        <td><?= status_badge((string) ($server['live_status'] ?? 'NO DATA'), server_status_class((string) ($server['live_status'] ?? 'NO DATA'))) ?></td>
+                        <td><?= e((string) ($server['configured_status'] ?? '')) ?></td>
+                        <td><?= (int) ($server['conn_used'] ?? 0) ?></td>
                         <td><?= (int) $server['weight'] ?></td>
                         <td><?= (int) $server['max_connections'] ?></td>
                         <td><?= e((string) ($server['comment'] ?? '')) ?></td>
@@ -148,6 +153,7 @@
 
     <section class="section">
         <h2>Connection Pool Statistics</h2>
+        <p class="text-muted">Live connection pool and monitor status per backend server.</p>
         <div class="table-wrap table-wrap--scroll">
             <table class="data-table sortable">
                 <thead>
@@ -212,30 +218,33 @@
 
     <section class="section">
         <h2>Frontend Users</h2>
-        <p class="text-muted">Client-facing users (<code>frontend=1</code>) from runtime configuration.</p>
+        <p class="text-muted">Client-facing users (<code>frontend=1</code>). Status is live from connection stats; connection setting is the configured active flag.</p>
         <div class="table-wrap">
             <table class="data-table sortable">
                 <thead>
                 <tr>
                     <th data-sort="string">Username</th>
+                    <th data-sort="string">Status</th>
                     <th data-sort="number">Connections</th>
                     <th data-sort="number">Max Conn</th>
                     <th data-sort="number">Default HG</th>
-                    <th data-sort="string">Active</th>
+                    <th data-sort="string">Connection Setting</th>
                     <th data-sort="string">Also Backend</th>
                 </tr>
                 </thead>
                 <tbody>
                 <?php if (($overview['frontend_users'] ?? []) === []): ?>
-                    <tr><td colspan="6" class="text-center text-muted">No frontend users configured.</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted">No frontend users configured.</td></tr>
                 <?php endif; ?>
                 <?php foreach ($overview['frontend_users'] ?? [] as $user): ?>
+                    <?php $liveStatus = user_live_status((bool) $user['active'], (int) $user['frontend_connections']); ?>
                     <tr>
                         <td><?= e((string) $user['username']) ?></td>
+                        <td><?= status_badge($liveStatus['label'], $liveStatus['type']) ?></td>
                         <td><?= (int) $user['frontend_connections'] ?></td>
                         <td><?= (int) $user['frontend_max_connections'] ?></td>
                         <td><?= (int) $user['default_hostgroup'] ?></td>
-                        <td><?= status_badge($user['active'] ? 'Yes' : 'No', $user['active'] ? 'online' : 'offline') ?></td>
+                        <td><?= e(user_connection_setting_label((bool) $user['active'])) ?></td>
                         <td><?= $user['backend'] ? 'Yes' : 'No' ?></td>
                     </tr>
                 <?php endforeach; ?>
@@ -246,7 +255,7 @@
 
     <section class="section">
         <h2>Backend Users</h2>
-        <p class="text-muted">Credentials ProxySQL uses to connect to MySQL backends (<code>backend=1</code>).</p>
+        <p class="text-muted">Credentials ProxySQL uses to connect to MySQL backends (<code>backend=1</code>). Connection setting is the configured active flag.</p>
         <div class="table-wrap">
             <table class="data-table sortable">
                 <thead>
@@ -255,7 +264,7 @@
                     <th data-sort="number">Default HG</th>
                     <th data-sort="string">Schema</th>
                     <th data-sort="number">Max Conn</th>
-                    <th data-sort="string">Active</th>
+                    <th data-sort="string">Connection Setting</th>
                     <th data-sort="string">Also Frontend</th>
                 </tr>
                 </thead>
@@ -269,7 +278,7 @@
                         <td><?= (int) $user['default_hostgroup'] ?></td>
                         <td><?= e((string) ($user['default_schema'] ?? '')) ?></td>
                         <td><?= (int) $user['max_connections'] ?></td>
-                        <td><?= status_badge($user['active'] ? 'Yes' : 'No', $user['active'] ? 'online' : 'offline') ?></td>
+                        <td><?= e(user_connection_setting_label((bool) $user['active'])) ?></td>
                         <td><?= $user['frontend'] ? 'Yes' : 'No' ?></td>
                     </tr>
                 <?php endforeach; ?>

@@ -25,7 +25,7 @@
             <th data-sort="number">Hostgroup</th>
             <th data-sort="string">Hostname</th>
             <th data-sort="number">Port</th>
-            <th data-sort="string">Status</th>
+            <th data-sort="string">Config Status</th>
             <th data-sort="number">Weight</th>
             <th data-sort="number">Max Conn</th>
             <th>Comment</th>
@@ -48,7 +48,7 @@
                 <td><?= (int) $server['hostgroup_id'] ?></td>
                 <td><strong><?= e((string) $server['hostname']) ?></strong></td>
                 <td><?= (int) $server['port'] ?></td>
-                <td><?= status_badge((string) ($server['status'] ?? 'ONLINE'), server_status_class((string) ($server['status'] ?? 'ONLINE'))) ?></td>
+                <td><?= e((string) ($server['status'] ?? 'ONLINE')) ?></td>
                 <td><?= (int) ($server['weight'] ?? 1) ?></td>
                 <td><?= (int) ($server['max_connections'] ?? 0) ?></td>
                 <td><?= e((string) ($server['comment'] ?? '')) ?></td>
