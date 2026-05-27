@@ -28,24 +28,24 @@ $groupedActions = [
     ?>
 <?php endif; ?>
 
-<?php if (is_array($userDiagnostics) && (
-    ($userDiagnostics['duplicate_usernames'] ?? []) !== []
-    || ($userDiagnostics['extra_runtime_usernames'] ?? []) !== []
-    || (int) ($userDiagnostics['runtime_count'] ?? 0) > (int) ($userDiagnostics['disk_count'] ?? 0)
-)): ?>
+<?php if (is_array($userDiagnostics) && !empty($userDiagnostics['drift_detected'])): ?>
     <div class="alert alert--danger">
         <strong>Runtime user drift detected.</strong>
-        Disk users: <strong><?= (int) ($userDiagnostics['disk_count'] ?? 0) ?></strong>,
+        Disk rows: <strong><?= (int) ($userDiagnostics['disk_count'] ?? 0) ?></strong>,
         runtime rows: <strong><?= (int) ($userDiagnostics['runtime_count'] ?? 0) ?></strong>.
         <?php if (($userDiagnostics['duplicate_usernames'] ?? []) !== []): ?>
-            Duplicate runtime usernames:
+            Duplicate entries:
             <strong><?= e(implode(', ', $userDiagnostics['duplicate_usernames'])) ?></strong>.
         <?php endif; ?>
         <?php if (($userDiagnostics['extra_runtime_usernames'] ?? []) !== []): ?>
-            Runtime-only users:
+            Runtime-only entries:
             <strong><?= e(implode(', ', $userDiagnostics['extra_runtime_usernames'])) ?></strong>.
         <?php endif; ?>
-        Use <strong>RELOAD MYSQL USERS RUNTIME FROM DISK</strong> below to reload runtime users from the on-disk ProxySQL database.
+        <?php if (($userDiagnostics['missing_runtime_usernames'] ?? []) !== []): ?>
+            Not loaded to runtime:
+            <strong><?= e(implode(', ', $userDiagnostics['missing_runtime_usernames'])) ?></strong>.
+        <?php endif; ?>
+        Use <strong>LOAD MYSQL USERS TO RUNTIME</strong> or <strong>RELOAD MYSQL USERS RUNTIME FROM DISK</strong> on this page.
     </div>
 <?php endif; ?>
 
@@ -66,7 +66,7 @@ $groupedActions = [
 
     <section class="section">
         <h2>Current Status</h2>
-        <p class="text-muted">Compares disk vs runtime table contents for the selected ProxySQL instance.</p>
+        <p class="text-muted">Compares disk vs runtime table contents for the selected ProxySQL instance. User rows are matched by username, frontend, and backend flags.</p>
         <div class="sync-grid">
             <?php foreach (['users' => 'MySQL Users', 'servers' => 'MySQL Servers', 'query_rules' => 'Query Rules'] as $key => $label): ?>
                 <?php $status = $runtimeStatus[$key] ?? ['disk' => 0, 'runtime' => 0, 'synced' => false]; ?>

@@ -229,6 +229,11 @@ final class UserController extends BaseController
         $data['backend'] = $this->checkboxValue('backend');
         $data['frontend'] = $this->checkboxValue('frontend');
 
+        if ($data['frontend'] === 0 && $data['backend'] === 0) {
+            Session::flash('error', 'User must be enabled for frontend connections, backend connections, or both.');
+            redirect($isCreate ? '/users/create' : '/users/edit?username=' . rawurlencode((string) $fixedUsername));
+        }
+
         if (!$isCreate && (!isset($data['password']) || $data['password'] === '')) {
             unset($data['password']);
         }

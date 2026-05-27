@@ -74,7 +74,7 @@
 
     <section class="section">
         <h2>Runtime Configuration Status</h2>
-        <p class="text-muted">Compares disk vs runtime table contents for the selected ProxySQL instance.</p>
+        <p class="text-muted">Compares disk vs runtime table contents for the selected ProxySQL instance. User rows are matched by username, frontend, and backend flags.</p>
         <div class="sync-grid">
             <?php foreach (['users' => 'MySQL Users', 'servers' => 'MySQL Servers', 'query_rules' => 'Query Rules'] as $key => $label): ?>
                 <?php $status = $runtimeStatus[$key] ?? ['disk' => 0, 'runtime' => 0, 'synced' => false]; ?>
@@ -211,7 +211,8 @@
     </section>
 
     <section class="section">
-        <h2>Active Users</h2>
+        <h2>Frontend Users</h2>
+        <p class="text-muted">Client-facing users (<code>frontend=1</code>) from runtime configuration.</p>
         <div class="table-wrap">
             <table class="data-table sortable">
                 <thead>
@@ -221,16 +222,55 @@
                     <th data-sort="number">Max Conn</th>
                     <th data-sort="number">Default HG</th>
                     <th data-sort="string">Active</th>
+                    <th data-sort="string">Also Backend</th>
                 </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($overview['active_users'] ?? [] as $user): ?>
+                <?php if (($overview['frontend_users'] ?? []) === []): ?>
+                    <tr><td colspan="6" class="text-center text-muted">No frontend users configured.</td></tr>
+                <?php endif; ?>
+                <?php foreach ($overview['frontend_users'] ?? [] as $user): ?>
                     <tr>
                         <td><?= e((string) $user['username']) ?></td>
                         <td><?= (int) $user['frontend_connections'] ?></td>
                         <td><?= (int) $user['frontend_max_connections'] ?></td>
                         <td><?= (int) $user['default_hostgroup'] ?></td>
                         <td><?= status_badge($user['active'] ? 'Yes' : 'No', $user['active'] ? 'online' : 'offline') ?></td>
+                        <td><?= $user['backend'] ? 'Yes' : 'No' ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="section">
+        <h2>Backend Users</h2>
+        <p class="text-muted">Credentials ProxySQL uses to connect to MySQL backends (<code>backend=1</code>).</p>
+        <div class="table-wrap">
+            <table class="data-table sortable">
+                <thead>
+                <tr>
+                    <th data-sort="string">Username</th>
+                    <th data-sort="number">Default HG</th>
+                    <th data-sort="string">Schema</th>
+                    <th data-sort="number">Max Conn</th>
+                    <th data-sort="string">Active</th>
+                    <th data-sort="string">Also Frontend</th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php if (($overview['backend_users'] ?? []) === []): ?>
+                    <tr><td colspan="6" class="text-center text-muted">No backend users configured.</td></tr>
+                <?php endif; ?>
+                <?php foreach ($overview['backend_users'] ?? [] as $user): ?>
+                    <tr>
+                        <td><?= e((string) $user['username']) ?></td>
+                        <td><?= (int) $user['default_hostgroup'] ?></td>
+                        <td><?= e((string) ($user['default_schema'] ?? '')) ?></td>
+                        <td><?= (int) $user['max_connections'] ?></td>
+                        <td><?= status_badge($user['active'] ? 'Yes' : 'No', $user['active'] ? 'online' : 'offline') ?></td>
+                        <td><?= $user['frontend'] ? 'Yes' : 'No' ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

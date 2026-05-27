@@ -24,7 +24,7 @@ final class UserModel
                     schema_locked, transaction_persistent, fast_forward,
                     backend, frontend, max_connections
              FROM mysql_users
-             ORDER BY username ASC'
+             ORDER BY username ASC, frontend ASC, backend ASC'
         );
     }
 
@@ -189,7 +189,7 @@ final class UserModel
             'schema_locked' => (int) ($data['schema_locked'] ?? 0),
             'transaction_persistent' => (int) ($data['transaction_persistent'] ?? 1),
             'fast_forward' => (int) ($data['fast_forward'] ?? 0),
-            'backend' => (int) ($data['backend'] ?? 1),
+            'backend' => (int) ($data['backend'] ?? 0),
             'frontend' => (int) ($data['frontend'] ?? 1),
             'max_connections' => (int) ($data['max_connections'] ?? 10000),
         ];

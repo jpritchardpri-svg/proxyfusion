@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Database\Database;
 use App\Helpers\Logger;
+use App\Helpers\ProxySqlUserSync;
 use PDOException;
 use Throwable;
 
@@ -30,7 +31,8 @@ final class DashboardModel
             'hostgroups' => [],
             'connection_pool' => [],
             'top_queries' => [],
-            'active_users' => [],
+            'frontend_users' => [],
+            'backend_users' => [],
             'runtime_status' => [
                 'users' => ['disk' => 0, 'runtime' => 0, 'synced' => true],
                 'servers' => ['disk' => 0, 'runtime' => 0, 'synced' => true],
@@ -46,7 +48,8 @@ final class DashboardModel
             'hostgroups' => static fn (self $model): mixed => $model->getHostgroups(),
             'connection pool statistics' => static fn (self $model): mixed => $model->getConnectionPoolStats(),
             'top queries' => static fn (self $model): mixed => $model->getTopQueries(),
-            'active users' => static fn (self $model): mixed => $model->getActiveUsers(),
+            'frontend users' => static fn (self $model): mixed => $model->getFrontendUsers(),
+            'backend users' => static fn (self $model): mixed => $model->getBackendUsers(),
             'runtime configuration status' => static fn (self $model): mixed => $model->getRuntimeConfigStatus(),
         ];
 
@@ -57,7 +60,8 @@ final class DashboardModel
             'hostgroups' => 'hostgroups',
             'connection pool statistics' => 'connection_pool',
             'top queries' => 'top_queries',
-            'active users' => 'active_users',
+            'frontend users' => 'frontend_users',
+            'backend users' => 'backend_users',
             'runtime configuration status' => 'runtime_status',
         ];
 
@@ -208,20 +212,38 @@ final class DashboardModel
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function getActiveUsers(): array
+    public function getFrontendUsers(): array
     {
-        // stats_mysql_users only exposes connection counters. User config columns
-        // such as default_hostgroup live on runtime_mysql_users / mysql_users.
         return Database::fetchAll(
-            'SELECT s.username,
-                    s.frontend_connections,
-                    s.frontend_max_connections,
-                    COALESCE(u.default_hostgroup, 0) AS default_hostgroup,
+            'SELECT u.username,
+                    COALESCE(s.frontend_connections, 0) AS frontend_connections,
+                    COALESCE(s.frontend_max_connections, u.max_connections) AS frontend_max_connections,
+                    u.default_hostgroup,
                     COALESCE(u.default_schema, \'\') AS default_schema,
-                    COALESCE(u.active, 0) AS active
-             FROM stats_mysql_users s
-             LEFT JOIN runtime_mysql_users u ON u.username = s.username
-             ORDER BY s.frontend_connections DESC, s.username ASC'
+                    u.active,
+                    u.backend
+             FROM runtime_mysql_users u
+             LEFT JOIN stats_mysql_users s ON s.username = u.username
+             WHERE u.frontend = 1
+             ORDER BY COALESCE(s.frontend_connections, 0) DESC, u.username ASC, u.backend ASC'
+        );
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getBackendUsers(): array
+    {
+        return Database::fetchAll(
+            'SELECT username,
+                    default_hostgroup,
+                    COALESCE(default_schema, \'\') AS default_schema,
+                    active,
+                    frontend,
+                    max_connections
+             FROM runtime_mysql_users
+             WHERE backend = 1
+             ORDER BY username ASC, frontend ASC'
         );
     }
 
@@ -230,9 +252,9 @@ final class DashboardModel
      */
     public function getRuntimeConfigStatus(): array
     {
-        $users = $this->compareTables(
-            'SELECT * FROM mysql_users ORDER BY username ASC',
-            'SELECT * FROM runtime_mysql_users ORDER BY username ASC'
+        $users = ProxySqlUserSync::compareDiskRuntime(
+            Database::fetchAll(ProxySqlUserSync::selectSql('mysql_users')),
+            Database::fetchAll(ProxySqlUserSync::selectSql('runtime_mysql_users'))
         );
         $servers = $this->compareTables(
             'SELECT * FROM mysql_servers ORDER BY hostgroup_id ASC, hostname ASC, port ASC',

@@ -63,8 +63,9 @@ $isEdit = $mode === 'edit';
             <label><input type="checkbox" name="frontend" value="1" <?= ($user['frontend'] ?? 1) ? 'checked' : '' ?>> Frontend</label>
         </div>
         <div class="form-group form-group--checkbox">
-            <label><input type="checkbox" name="backend" value="1" <?= ($user['backend'] ?? 1) ? 'checked' : '' ?>> Backend</label>
+            <label><input type="checkbox" name="backend" value="1" <?= ($user['backend'] ?? 0) ? 'checked' : '' ?>> Backend</label>
         </div>
+        <p class="text-muted form-actions--full">New users default to frontend-only. Enable backend only when ProxySQL needs separate credentials to reach MySQL servers.</p>
         <div class="form-group form-group--checkbox">
             <label><input type="checkbox" name="transaction_persistent" value="1" <?= ($user['transaction_persistent'] ?? 1) ? 'checked' : '' ?>> Transaction Persistent</label>
         </div>

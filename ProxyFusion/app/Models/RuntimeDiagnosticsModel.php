@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Database\Database;
+use App\Helpers\ProxySqlUserSync;
 
 /**
- * Detects disk vs runtime configuration drift and duplicate runtime rows.
+ * Detects disk vs runtime user configuration drift.
+ *
+ * Users are keyed by (username, frontend, backend). The same username with
+ * separate frontend and backend rows is expected, not duplicate drift.
  */
 final class RuntimeDiagnosticsModel
 {
@@ -15,45 +19,20 @@ final class RuntimeDiagnosticsModel
      * @return array{
      *     disk_count: int,
      *     runtime_count: int,
+     *     disk_entries: int,
+     *     runtime_entries: int,
      *     duplicate_usernames: list<string>,
-     *     extra_runtime_usernames: list<string>
+     *     extra_runtime_usernames: list<string>,
+     *     missing_runtime_usernames: list<string>,
+     *     drift_detected: bool,
+     *     content_synced: bool
      * }
      */
     public function userDiagnostics(): array
     {
-        $diskRows = Database::fetchAll('SELECT username FROM mysql_users ORDER BY username ASC');
-        $runtimeRows = Database::fetchAll('SELECT username FROM runtime_mysql_users ORDER BY username ASC');
+        $diskRows = Database::fetchAll(ProxySqlUserSync::selectSql('mysql_users'));
+        $runtimeRows = Database::fetchAll(ProxySqlUserSync::selectSql('runtime_mysql_users'));
 
-        $diskUsernames = [];
-        foreach ($diskRows as $row) {
-            $diskUsernames[(string) $row['username']] = true;
-        }
-
-        $runtimeCounts = [];
-        foreach ($runtimeRows as $row) {
-            $username = (string) $row['username'];
-            $runtimeCounts[$username] = ($runtimeCounts[$username] ?? 0) + 1;
-        }
-
-        $duplicateUsernames = [];
-        $extraRuntimeUsernames = [];
-        foreach ($runtimeCounts as $username => $count) {
-            if ($count > 1) {
-                $duplicateUsernames[] = $username;
-            }
-            if (!isset($diskUsernames[$username])) {
-                $extraRuntimeUsernames[] = $username;
-            }
-        }
-
-        sort($duplicateUsernames, SORT_NATURAL);
-        sort($extraRuntimeUsernames, SORT_NATURAL);
-
-        return [
-            'disk_count' => count($diskRows),
-            'runtime_count' => count($runtimeRows),
-            'duplicate_usernames' => $duplicateUsernames,
-            'extra_runtime_usernames' => $extraRuntimeUsernames,
-        ];
+        return ProxySqlUserSync::diagnostics($diskRows, $runtimeRows);
     }
 }

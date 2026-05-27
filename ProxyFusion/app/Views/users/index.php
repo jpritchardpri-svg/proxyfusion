@@ -17,18 +17,21 @@
     Use <a href="<?= url('/config') ?>">Config Actions</a> to load, save, or reload runtime from disk.
 </div>
 
-<?php if (is_array($userDiagnostics ?? null) && (
-    ($userDiagnostics['duplicate_usernames'] ?? []) !== []
-    || (int) ($userDiagnostics['runtime_count'] ?? 0) > (int) ($userDiagnostics['disk_count'] ?? 0)
-)): ?>
+<?php if (is_array($userDiagnostics ?? null) && !empty($userDiagnostics['drift_detected'])): ?>
     <div class="alert alert--danger">
-        <strong>Duplicate or extra runtime users detected.</strong>
-        Disk: <?= (int) ($userDiagnostics['disk_count'] ?? 0) ?>,
+        <strong>User configuration drift detected.</strong>
+        Disk rows: <?= (int) ($userDiagnostics['disk_count'] ?? 0) ?>,
         runtime rows: <?= (int) ($userDiagnostics['runtime_count'] ?? 0) ?>.
         <?php if (($userDiagnostics['duplicate_usernames'] ?? []) !== []): ?>
-            Duplicates: <?= e(implode(', ', $userDiagnostics['duplicate_usernames'])) ?>.
+            Duplicate entries: <?= e(implode(', ', $userDiagnostics['duplicate_usernames'])) ?>.
         <?php endif; ?>
-        Run <strong>RELOAD MYSQL USERS RUNTIME FROM DISK</strong> on the Config Actions page.
+        <?php if (($userDiagnostics['extra_runtime_usernames'] ?? []) !== []): ?>
+            Runtime-only entries: <?= e(implode(', ', $userDiagnostics['extra_runtime_usernames'])) ?>.
+        <?php endif; ?>
+        <?php if (($userDiagnostics['missing_runtime_usernames'] ?? []) !== []): ?>
+            Not loaded to runtime: <?= e(implode(', ', $userDiagnostics['missing_runtime_usernames'])) ?>.
+        <?php endif; ?>
+        Run <strong>LOAD MYSQL USERS TO RUNTIME</strong> or <strong>RELOAD MYSQL USERS RUNTIME FROM DISK</strong> on the Config Actions page.
     </div>
 <?php endif; ?>
 
