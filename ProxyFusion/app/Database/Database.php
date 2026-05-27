@@ -204,6 +204,10 @@ final class Database
             return 'Access denied. Confirm the ProxySQL admin username/password and whether the admin account is allowed from this host.';
         }
 
+        if (str_contains($message, 'Permission denied')) {
+            return 'Permission denied by the host policy. On SELinux systems, label TCP 6032 as mysqld_port_t and keep httpd_can_network_connect_db enabled.';
+        }
+
         if (str_contains($message, 'could not find driver')) {
             return 'PDO MySQL driver is unavailable to PHP-FPM.';
         }

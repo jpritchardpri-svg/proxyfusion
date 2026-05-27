@@ -13,4 +13,4 @@ if [[ -x "${INSTALL_ROOT}/scripts/backup-config.sh" ]]; then
     "${INSTALL_ROOT}/scripts/backup-config.sh"
 fi
 
-"${SCRIPT_DIR}/install.sh" "$@"
+bash "${SCRIPT_DIR}/install.sh" "$@"

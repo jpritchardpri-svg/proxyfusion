@@ -58,6 +58,11 @@
                 <label for="proxysql_password">Admin Password</label>
                 <input type="password" id="proxysql_password" name="proxysql_password" required maxlength="128">
             </div>
+            <div class="form-actions form-actions--full form-actions--split">
+                <button type="button" class="btn btn--secondary" id="setup-test-connection" data-url="<?= url('/setup/test-connection') ?>">Test Connection</button>
+                <span class="text-muted">Tests only the ProxySQL Admin fields above.</span>
+            </div>
+            <div id="setup-test-result" class="setup-test-result form-actions--full" role="status" aria-live="polite"></div>
         </fieldset>
 
         <fieldset class="form-section">

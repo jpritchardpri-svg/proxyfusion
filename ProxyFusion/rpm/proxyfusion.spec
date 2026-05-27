@@ -77,9 +77,11 @@ chown -R %{app_user}:%{app_user} %{install_root}/config
 chmod 0750 %{install_root}/storage %{install_root}/storage/logs %{install_root}/storage/sessions
 chown root:%{web_user} %{install_root}
 chmod 0750 %{install_root}
-chmod -R o-rwx %{install_root}/app %{install_root}/assets %{install_root}/public %{install_root}/config %{install_root}/storage
 chown -R root:%{web_user} %{install_root}/app %{install_root}/assets %{install_root}/public
-chmod -R g+rX %{install_root}/app %{install_root}/assets %{install_root}/public
+chmod -R u=rwX,g=rX,o= %{install_root}/app %{install_root}/assets %{install_root}/public
+chmod 0750 %{install_root}/config
+chown -R root:%{web_user} %{install_root}/install %{install_root}/scripts
+chmod 0750 %{install_root}/install %{install_root}/scripts
 chmod 0750 %{install_root}/install/*.sh %{install_root}/scripts/*.sh 2>/dev/null || true
 
 if [ ! -f %{install_root}/config/config.php ]; then
@@ -93,8 +95,13 @@ if command -v getenforce >/dev/null 2>&1 && [ "$(getenforce)" != "Disabled" ]; t
     semanage fcontext -a -t httpd_sys_content_t "%{install_root}(/.*)?" 2>/dev/null || true
     semanage fcontext -a -t httpd_sys_rw_content_t "%{install_root}/storage(/.*)?" 2>/dev/null || true
     semanage fcontext -a -t httpd_sys_rw_content_t "%{install_root}/config(/.*)?" 2>/dev/null || true
+    semanage port -a -t mysqld_port_t -p tcp 6032 2>/dev/null || semanage port -m -t mysqld_port_t -p tcp 6032 >/dev/null 2>&1 || true
     restorecon -Rv %{install_root} >/dev/null 2>&1 || true
     setsebool -P httpd_can_network_connect_db 1 >/dev/null 2>&1 || true
+fi
+
+if command -v runuser >/dev/null 2>&1; then
+    runuser -u %{app_user} -g %{web_user} -- test -r %{install_root}/app/bootstrap.php
 fi
 
 if systemctl is-active firewalld >/dev/null 2>&1; then

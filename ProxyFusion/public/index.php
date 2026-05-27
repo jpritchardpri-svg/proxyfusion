@@ -32,6 +32,7 @@ $router->get('/health', HealthController::class, 'show');
 
 $router->get('/setup', SetupController::class, 'index');
 $router->post('/setup', SetupController::class, 'save');
+$router->post('/setup/test-connection', SetupController::class, 'testConnection');
 
 $router->get('/', DashboardController::class, 'index');
 $router->get('/dashboard', DashboardController::class, 'index');

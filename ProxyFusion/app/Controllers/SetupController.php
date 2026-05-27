@@ -177,6 +177,42 @@ final class SetupController extends BaseController
         redirect('/login');
     }
 
+    public function testConnection(): void
+    {
+        if (Config::isInstalled()) {
+            json_response([
+                'ok' => false,
+                'message' => 'Setup is already complete.',
+            ], 403);
+        }
+
+        $this->verifyCsrf();
+
+        $validator = new Validator();
+        $data = $validator->validate($_POST, [
+            'proxysql_host' => 'required|host',
+            'proxysql_port' => 'required|port',
+            'proxysql_username' => 'required|string|max:64',
+            'proxysql_password' => 'required|string|max:128',
+        ]);
+
+        if ($validator->fails()) {
+            json_response([
+                'ok' => false,
+                'message' => implode(' ', $validator->errors()),
+            ], 422);
+        }
+
+        $result = Database::testConnectionResult(
+            $data['proxysql_host'],
+            (int) $data['proxysql_port'],
+            $data['proxysql_username'],
+            $data['proxysql_password']
+        );
+
+        json_response($result, $result['ok'] ? 200 : 422);
+    }
+
     /**
      * @return array<int, array{label: string, ok: bool, detail: string}>
      */

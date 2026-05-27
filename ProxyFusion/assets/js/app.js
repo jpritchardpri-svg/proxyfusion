@@ -79,4 +79,60 @@
             }, 400);
         }, 8000);
     });
+
+    /**
+     * First-run ProxySQL connection test.
+     */
+    var setupTestButton = document.getElementById('setup-test-connection');
+    if (setupTestButton) {
+        setupTestButton.addEventListener('click', function () {
+            var result = document.getElementById('setup-test-result');
+            var form = setupTestButton.closest('form');
+            var url = setupTestButton.getAttribute('data-url');
+
+            if (!result || !form || !url) {
+                return;
+            }
+
+            var payload = new FormData();
+            ['_csrf_token', 'proxysql_host', 'proxysql_port', 'proxysql_username', 'proxysql_password'].forEach(function (name) {
+                var input = form.querySelector('[name="' + name + '"]');
+                if (input) {
+                    payload.append(name, input.value);
+                }
+            });
+
+            setupTestButton.disabled = true;
+            result.className = 'setup-test-result form-actions--full alert alert--info';
+            result.textContent = 'Testing ProxySQL Admin connection...';
+
+            fetch(url, {
+                method: 'POST',
+                body: payload,
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+                .then(function (response) {
+                    return response.json().catch(function () {
+                        return {
+                            ok: false,
+                            message: 'Connection test failed and returned a non-JSON response.'
+                        };
+                    });
+                })
+                .then(function (data) {
+                    result.className = 'setup-test-result form-actions--full alert ' + (data.ok ? 'alert--success' : 'alert--error');
+                    result.textContent = data.message || (data.ok ? 'Connected successfully.' : 'Connection test failed.');
+                })
+                .catch(function () {
+                    result.className = 'setup-test-result form-actions--full alert alert--error';
+                    result.textContent = 'Connection test request failed. Check Nginx/PHP-FPM logs.';
+                })
+                .finally(function () {
+                    setupTestButton.disabled = false;
+                });
+        });
+    }
 })();
