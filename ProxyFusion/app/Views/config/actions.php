@@ -45,7 +45,7 @@ $groupedActions = [
             Runtime-only users:
             <strong><?= e(implode(', ', $userDiagnostics['extra_runtime_usernames'])) ?></strong>.
         <?php endif; ?>
-        Use <strong>RELOAD MYSQL USERS RUNTIME FROM DISK</strong> below to clear runtime and rebuild from disk.
+        Use <strong>RELOAD MYSQL USERS RUNTIME FROM DISK</strong> below to reload runtime users from the on-disk ProxySQL database.
     </div>
 <?php endif; ?>
 
@@ -88,8 +88,8 @@ $groupedActions = [
         <h2><?= e($groupLabel) ?></h2>
         <?php if ($groupLabel === 'Reload Runtime From Disk'): ?>
             <p class="text-muted">
-                These actions delete all rows from the runtime table first, then run the matching LOAD command from disk.
-                Use this when runtime has duplicate or stale entries that a normal LOAD cannot remove.
+                These actions run the matching <code>LOAD … FROM DISK</code> command, then <code>LOAD … TO RUNTIME</code>.
+                Save in-memory changes to disk first if you want them included in the reload.
             </p>
         <?php endif; ?>
         <div class="action-grid">
@@ -102,11 +102,12 @@ $groupedActions = [
                         <h3><?= e($action['label']) ?></h3>
                     </div>
                     <p class="text-muted"><?= e($action['description']) ?></p>
-                    <form method="post" action="<?= url('/config/action') ?>" data-confirm="<?= e($action['confirm']) ?>">
+                    <form method="post" action="<?= url('/config/action') ?>" data-confirm="<?= e($action['confirm']) ?>" data-config-action>
                         <?= $csrfField ?>
                         <?= $currentInstanceField ?? '' ?>
                         <input type="hidden" name="action" value="<?= e($key) ?>">
                         <button type="submit" class="btn btn--<?= $action['type'] === 'reload' ? 'danger' : ($action['type'] === 'save' ? 'primary' : 'secondary') ?> btn--block">Execute</button>
+                        <div class="config-action-result" hidden aria-live="polite"></div>
                     </form>
                 </div>
             <?php endforeach; ?>
@@ -115,6 +116,7 @@ $groupedActions = [
 <?php endforeach; ?>
 
 <div class="alert alert--warning">
-    <strong>Important:</strong> Normal LOAD merges disk into runtime and may leave duplicate runtime rows behind.
-    RELOAD clears runtime first. SAVE persists runtime to disk. Use with care in production.
+    <strong>Important:</strong> LOAD merges memory into runtime. SAVE persists memory to disk.
+    Reload-from-disk runs FROM DISK then TO RUNTIME and may overwrite unsaved in-memory changes.
+    Application logs are written to the configured path (default <code>/opt/proxyfusion/storage/logs/app.log</code>).
 </div>

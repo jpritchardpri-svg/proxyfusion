@@ -7,7 +7,7 @@
     /**
      * Confirmation dialog for destructive POST actions.
      */
-    document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+    document.querySelectorAll('form[data-confirm]:not([data-config-action])').forEach(function (form) {
         form.addEventListener('submit', function (event) {
             var message = form.getAttribute('data-confirm');
             if (message && !window.confirm(message)) {
@@ -175,4 +175,61 @@
                 });
         });
     }
+
+    /**
+     * Configuration actions with inline spinner and result text.
+     */
+    document.querySelectorAll('form[data-config-action]').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+
+            var message = form.getAttribute('data-confirm');
+            if (message && !window.confirm(message)) {
+                return;
+            }
+
+            var result = form.querySelector('.config-action-result');
+            var button = form.querySelector('button[type="submit"]');
+            if (!result || !button) {
+                form.submit();
+                return;
+            }
+
+            var payload = new FormData(form);
+            payload.append('ajax', '1');
+
+            button.disabled = true;
+            result.hidden = false;
+            result.className = 'config-action-result alert alert--info is-busy';
+            result.innerHTML = '<span class="spinner" aria-hidden="true"></span><span class="config-action-result__text">Executing configuration action...</span>';
+
+            fetch(form.getAttribute('action') || window.location.pathname, {
+                method: 'POST',
+                body: payload,
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+                .then(function (response) {
+                    return response.json().catch(function () {
+                        return {
+                            ok: false,
+                            message: 'Configuration action failed and returned a non-JSON response.'
+                        };
+                    });
+                })
+                .then(function (data) {
+                    result.className = 'config-action-result alert ' + (data.ok ? 'alert--success' : 'alert--error');
+                    result.textContent = data.message || (data.ok ? 'Configuration action completed.' : 'Configuration action failed.');
+                })
+                .catch(function () {
+                    result.className = 'config-action-result alert alert--error';
+                    result.textContent = 'Configuration action request failed. Check application logs.';
+                })
+                .finally(function () {
+                    button.disabled = false;
+                });
+        });
+    });
 })();

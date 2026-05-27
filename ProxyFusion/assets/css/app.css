@@ -272,6 +272,32 @@ a:hover { color: var(--accent-hover); text-decoration: underline; }
 
 .action-card__header { margin-bottom: 0.5rem; }
 
+.config-action-result {
+    margin-top: 0.75rem;
+    font-size: 0.875rem;
+}
+
+.config-action-result.is-busy {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.spinner {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: pf-spin 0.75s linear infinite;
+    flex-shrink: 0;
+}
+
+@keyframes pf-spin {
+    to { transform: rotate(360deg); }
+}
+
 /* Sections */
 .section {
     margin-bottom: 2rem;

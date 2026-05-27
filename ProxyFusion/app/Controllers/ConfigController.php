@@ -37,7 +37,7 @@ final class ConfigController extends BaseController
         $userDiagnostics = null;
 
         try {
-            $instance = InstanceContext::current();
+            InstanceContext::current();
             $runtimeStatus = $this->dashboard->getRuntimeConfigStatus();
             $userDiagnostics = (new RuntimeDiagnosticsModel())->userDiagnostics();
         } catch (Throwable $e) {
@@ -70,22 +70,54 @@ final class ConfigController extends BaseController
         $this->verifyActiveInstance();
 
         $action = $_POST['action'] ?? '';
+        $wantsJson = $this->wantsJsonResponse();
 
         if (!is_string($action)) {
+            if ($wantsJson) {
+                json_response(['ok' => false, 'message' => 'Invalid action.'], 422);
+            }
             Session::flash('error', 'Invalid action.');
             redirect('/config');
         }
 
         try {
-            $this->configActions->execute($action);
-            Session::flash('success', 'Configuration action completed successfully.');
+            $result = $this->configActions->execute($action);
+
+            if ($wantsJson) {
+                json_response($result);
+            }
+
+            Session::flash('success', $result['message']);
         } catch (InvalidArgumentException $e) {
+            if ($wantsJson) {
+                json_response(['ok' => false, 'message' => $e->getMessage(), 'action' => $action], 422);
+            }
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Logger::error('Config action failed', ['action' => $action, 'message' => $e->getMessage()]);
-            Session::flash('error', ProxySqlError::message($e, 'Configuration action failed.'));
+            Logger::error('Config action failed', [
+                'action' => $action,
+                'message' => $e->getMessage(),
+            ]);
+
+            $message = ProxySqlError::message($e, 'Configuration action failed.');
+
+            if ($wantsJson) {
+                json_response(['ok' => false, 'message' => $message, 'action' => $action], 422);
+            }
+
+            Session::flash('error', $message);
         }
 
         redirect('/config');
+    }
+
+    private function wantsJsonResponse(): bool
+    {
+        $accept = $_SERVER['HTTP_ACCEPT'] ?? '';
+        if (is_string($accept) && str_contains($accept, 'application/json')) {
+            return true;
+        }
+
+        return ($_POST['ajax'] ?? '') === '1';
     }
 }

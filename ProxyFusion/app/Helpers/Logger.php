@@ -98,6 +98,11 @@ final class Logger
             $targets[] = $storagePath;
         }
 
+        $legacyPath = '/var/log/proxyfusion/error.log';
+        if (!in_array($legacyPath, $targets, true)) {
+            $targets[] = $legacyPath;
+        }
+
         return $targets;
     }
 

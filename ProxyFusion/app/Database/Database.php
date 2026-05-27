@@ -109,6 +109,45 @@ final class Database
     }
 
     /**
+     * Execute a whitelisted ProxySQL admin command (LOAD/SAVE) via COM_QUERY.
+     *
+     * Admin commands are sent as direct queries rather than prepared statements.
+     */
+    public static function executeAdminCommand(string $command): void
+    {
+        $normalized = strtoupper(trim($command));
+        if (
+            !str_starts_with($normalized, 'LOAD ')
+            && !str_starts_with($normalized, 'SAVE ')
+        ) {
+            throw new RuntimeException('Invalid ProxySQL admin command.');
+        }
+
+        self::runAdminCommand($command);
+    }
+
+    private static function runAdminCommand(string $command): void
+    {
+        try {
+            self::connection()->exec($command);
+        } catch (PDOException $e) {
+            $instanceId = (int) (InstanceContext::current()['id'] ?? 0);
+            self::disconnect($instanceId);
+            Logger::warning('ProxySQL admin command failed; retrying once', [
+                'instance_id' => $instanceId,
+                'command' => $command,
+                'message' => $e->getMessage(),
+            ]);
+
+            try {
+                self::connection()->exec($command);
+            } catch (PDOException $retryException) {
+                throw new RuntimeException(self::connectionDiagnostic($retryException), 0, $retryException);
+            }
+        }
+    }
+
+    /**
      * Test connectivity without retaining connection state.
      */
     public static function testConnection(

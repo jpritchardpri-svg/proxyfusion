@@ -25,7 +25,7 @@ Use the pattern in `App\Database\Database`: emulated prepares, no DSN charset, 5
 - Do **not** reference config columns on stats tables. Example bug: `default_hostgroup` on `stats_mysql_users` — that table only has `username`, `frontend_connections`, `frontend_max_connections`. Join `runtime_mysql_users` or query `mysql_users` separately.
 - Do **not** use `SELECT *` for new features unless comparing disk vs runtime tables intentionally (existing sync checks only).
 - Do **not** issue admin mutations except whitelisted `LOAD …` / `SAVE …` commands in `ConfigActionModel`.
-- Do **not** `DELETE FROM runtime_*` outside `ConfigActionModel` reload actions (clear runtime, then LOAD from disk).
+- Do **not** `DELETE FROM runtime_*` — runtime tables are not directly mutable; use whitelisted `LOAD … FROM DISK` + `LOAD … TO RUNTIME` in `ConfigActionModel`.
 
 ## Schema cheat sheet (MySQL admin)
 
