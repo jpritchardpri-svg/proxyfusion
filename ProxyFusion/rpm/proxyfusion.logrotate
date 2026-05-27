@@ -1,0 +1,13 @@
+/opt/proxyfusion/storage/logs/*.log {
+    weekly
+    rotate 12
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0640 proxyfusion nginx
+    sharedscripts
+    postrotate
+        /bin/systemctl reload php-fpm >/dev/null 2>&1 || true
+    endscript
+}

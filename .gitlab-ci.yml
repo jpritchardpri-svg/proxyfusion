@@ -1,0 +1,28 @@
+stages:
+  - validate
+  - package
+
+php_syntax:
+  image: php:8.3-cli
+  stage: validate
+  before_script:
+    - apt-get update && apt-get install -y bash
+  script:
+    - find ProxyFusion -name '*.php' -print0 | xargs -0 -n1 php -l
+    - bash -n ProxyFusion/install/install.sh
+    - bash -n ProxyFusion/install/upgrade.sh
+    - bash -n ProxyFusion/install/uninstall.sh
+    - bash -n ProxyFusion/scripts/backup-config.sh
+
+rpm_build_smoke:
+  image: almalinux:9
+  stage: package
+  script:
+    - dnf install -y rpm-build rsync
+    - bash ProxyFusion/rpm/build-rpm.sh
+    - mkdir -p artifacts
+    - cp /root/rpmbuild/RPMS/noarch/*.rpm artifacts/
+  artifacts:
+    when: always
+    paths:
+      - artifacts/*.rpm

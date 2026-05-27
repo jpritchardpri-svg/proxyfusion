@@ -1,0 +1,15 @@
+[Unit]
+Description=ProxyFusion storage permissions
+Documentation=file:///opt/proxyfusion/docs/README.md
+After=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/chown -R proxyfusion:nginx /opt/proxyfusion/storage
+ExecStart=/bin/chmod 0750 /opt/proxyfusion/storage /opt/proxyfusion/storage/logs /opt/proxyfusion/storage/sessions
+ExecStart=/bin/sh -c 'test ! -f /opt/proxyfusion/config/config.php || chmod 0640 /opt/proxyfusion/config/config.php'
+ExecStart=/bin/sh -c 'chmod 0640 /opt/proxyfusion/storage/*.sqlite 2>/dev/null || true'
+
+[Install]
+WantedBy=multi-user.target

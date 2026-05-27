@@ -1,0 +1,14 @@
+[Unit]
+Description=ProxyFusion ProxySQL Administration GUI
+Documentation=file:///opt/proxyfusion/docs/README.md
+After=network.target nginx.service php-fpm.service
+Wants=nginx.service php-fpm.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecReload=/bin/systemctl reload nginx php-fpm
+
+[Install]
+WantedBy=multi-user.target

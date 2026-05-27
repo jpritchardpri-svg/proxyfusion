@@ -1,0 +1,18 @@
+{
+  "name": "proxyfusion/proxyfusion",
+  "description": "Internal ProxySQL administration GUI",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": "^8.3",
+    "ext-json": "*",
+    "ext-mbstring": "*",
+    "ext-openssl": "*",
+    "ext-pdo": "*",
+    "ext-pdo_mysql": "*",
+    "ext-pdo_sqlite": "*"
+  },
+  "scripts": {
+    "syntax": "find app config public -name '*.php' -print0 | xargs -0 -n1 php -l"
+  }
+}
