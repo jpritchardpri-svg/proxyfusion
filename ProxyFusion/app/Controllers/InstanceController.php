@@ -8,10 +8,12 @@ use App\Database\Database;
 use App\Helpers\AuditLogger;
 use App\Helpers\InstanceContext;
 use App\Helpers\Logger;
+use App\Helpers\ProxySqlError;
 use App\Helpers\Session;
 use App\Helpers\Validator;
 use App\Models\DashboardModel;
 use App\Models\ProxyInstanceModel;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -181,6 +183,25 @@ final class InstanceController extends BaseController
 
         try {
             $instance = InstanceContext::current();
+            $withSecret = (new ProxyInstanceModel())->find((int) $instance['id'], includeSecret: true);
+            if ($withSecret === null) {
+                throw new RuntimeException('Selected ProxySQL instance was not found.');
+            }
+
+            $connectionTest = Database::testConnectionResult(
+                (string) $withSecret['host'],
+                (int) $withSecret['port'],
+                (string) $withSecret['username'],
+                (string) ($withSecret['password'] ?? ''),
+            );
+            if (!$connectionTest['ok']) {
+                $message = $connectionTest['message'];
+                if (isset($connectionTest['detail']) && $connectionTest['detail'] !== '') {
+                    $message .= ' [' . $connectionTest['detail'] . ']';
+                }
+                throw new RuntimeException($message);
+            }
+
             $dashboard = new DashboardModel();
             $version = $dashboard->getVersion()['variable_value'] ?? 'unknown';
             $uptimeRaw = $dashboard->getUptime()['variable_value'] ?? null;
@@ -190,7 +211,7 @@ final class InstanceController extends BaseController
             Session::flash('success', 'Connected to selected ProxySQL instance. Version: ' . (string) $version . '. Uptime: ' . $uptime . '.');
         } catch (Throwable $e) {
             Logger::error('Instance connection test failed', ['message' => $e->getMessage()]);
-            Session::flash('error', 'Connection test failed for the selected ProxySQL instance.');
+            Session::flash('error', ProxySqlError::message($e, 'Connection test failed for the selected ProxySQL instance.'));
         }
 
         redirect('/dashboard');

@@ -30,8 +30,19 @@
             </div>
             <div class="form-group">
                 <label for="app_timezone">Timezone</label>
-                <input type="text" id="app_timezone" name="app_timezone" required value="<?= e((string) ($defaults['app_timezone'] ?? 'UTC')) ?>" placeholder="UTC">
-                <small class="text-muted">e.g. UTC, America/New_York, Europe/London</small>
+                <?php $selectedTimezone = (string) ($defaults['app_timezone'] ?? 'UTC'); ?>
+                <select id="app_timezone" name="app_timezone" required>
+                    <?php foreach (($timezones ?? []) as $region => $identifiers): ?>
+                        <optgroup label="<?= e((string) $region) ?>">
+                            <?php foreach ($identifiers as $identifier): ?>
+                                <option value="<?= e((string) $identifier) ?>"<?= $identifier === $selectedTimezone ? ' selected' : '' ?>>
+                                    <?= e((string) $identifier) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    <?php endforeach; ?>
+                </select>
+                <small class="text-muted">Select the IANA timezone the server should use for timestamps.</small>
             </div>
         </fieldset>
 

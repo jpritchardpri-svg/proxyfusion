@@ -16,7 +16,10 @@
 </div>
 
 <?php if ($connectionError !== null): ?>
-    <div class="alert alert--error"><?= e($connectionError) ?></div>
+    <?php
+    $sectionErrors = [];
+    require PROXYFUSION_ROOT . '/app/Views/partials/proxysql_connection_error.php';
+    ?>
 <?php endif; ?>
 
 <?php if ($runtimeStatus !== null): ?>

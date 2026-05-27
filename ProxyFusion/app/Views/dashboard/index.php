@@ -1,6 +1,7 @@
 <?php
 /** @var array<string, mixed>|null $overview */
 /** @var string|null $connectionError */
+/** @var list<string> $sectionErrors */
 ?>
 
 <div class="page-header page-header--actions">
@@ -24,8 +25,12 @@
 </div>
 
 <?php if ($connectionError !== null): ?>
-    <div class="alert alert--error"><?= e($connectionError) ?></div>
-<?php else: ?>
+    <?php
+    require PROXYFUSION_ROOT . '/app/Views/partials/proxysql_connection_error.php';
+    ?>
+<?php endif; ?>
+
+<?php if ($overview !== null): ?>
     <?php
     $version = $overview['version']['variable_value'] ?? 'Unknown';
     $uptimeRaw = $overview['uptime']['variable_value'] ?? null;

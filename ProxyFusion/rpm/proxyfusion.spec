@@ -22,6 +22,7 @@ Requires:       php-json
 Requires:       php-mbstring
 Requires:       php-xml
 Requires:       php-sqlite3
+Requires:       php-ldap
 Requires:       logrotate
 Requires:       policycoreutils-python-utils
 Requires(pre):  shadow-utils
@@ -105,6 +106,7 @@ if command -v getenforce >/dev/null 2>&1 && [ "$(getenforce)" != "Disabled" ]; t
     restorecon -Rv %{install_root} >/dev/null 2>&1 || true
     restorecon -Rv /var/log/proxyfusion >/dev/null 2>&1 || true
     setsebool -P httpd_can_network_connect_db 1 >/dev/null 2>&1 || true
+    setsebool -P httpd_can_network_connect 1 >/dev/null 2>&1 || true
 fi
 
 if command -v runuser >/dev/null 2>&1; then

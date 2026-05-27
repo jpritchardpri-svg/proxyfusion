@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Database\AppDatabase;
+use App\Database\Database;
 use App\Helpers\Crypto;
 use InvalidArgumentException;
 use RuntimeException;
@@ -220,7 +221,7 @@ final class ProxyInstanceModel
     private function normalize(array $data, bool $requirePassword): array
     {
         $name = trim((string) ($data['name'] ?? ''));
-        $host = trim((string) ($data['host'] ?? ''));
+        $host = Database::normalizeHost(trim((string) ($data['host'] ?? '')));
         $username = trim((string) ($data['username'] ?? ''));
         $password = (string) ($data['password'] ?? '');
         $charset = trim((string) ($data['charset'] ?? 'utf8mb4')) ?: 'utf8mb4';

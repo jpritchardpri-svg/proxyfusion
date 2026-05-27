@@ -49,7 +49,38 @@ final class SetupController extends BaseController
                 'admin_username' => $old['admin_username'] ?? 'admin',
             ],
             'preflight' => $this->preflightChecks(),
+            'timezones' => $this->timezoneGroups(),
         ], 'Setup Wizard');
+    }
+
+    /**
+     * Return all IANA timezone identifiers grouped by their region prefix
+     * (Africa, America, Antarctica, Arctic, Asia, Atlantic, Australia,
+     * Europe, Indian, Pacific). UTC is exposed as its own top-level group.
+     *
+     * @return array<string, list<string>>
+     */
+    private function timezoneGroups(): array
+    {
+        $identifiers = DateTimeZone::listIdentifiers();
+        $groups = ['UTC' => ['UTC']];
+
+        foreach ($identifiers as $identifier) {
+            if ($identifier === 'UTC') {
+                continue;
+            }
+
+            $slashPosition = strpos($identifier, '/');
+            $region = $slashPosition === false ? 'Other' : substr($identifier, 0, $slashPosition);
+            $groups[$region][] = $identifier;
+        }
+
+        foreach ($groups as &$entries) {
+            sort($entries, SORT_NATURAL);
+        }
+        unset($entries);
+
+        return $groups;
     }
 
     public function save(): void
@@ -145,8 +176,25 @@ final class SetupController extends BaseController
                 'encryption_key' => Crypto::generateKey(),
             ],
             'auth' => [
+                'driver' => 'local',
                 'username' => $data['admin_username'],
                 'password_hash' => $this->auth->hashPassword($data['admin_password']),
+            ],
+            'ldap' => [
+                'host' => '',
+                'port' => 636,
+                'use_ssl' => true,
+                'use_starttls' => false,
+                'base_dn' => '',
+                'user_dn_template' => '',
+                'bind_dn' => '',
+                'bind_password' => '',
+                'user_filter' => '(&(uid=%s)(objectClass=person))',
+                'allowed_groups' => [],
+                'group_attribute' => 'memberOf',
+                'require_valid_cert' => true,
+                'ca_cert' => '/etc/ipa/ca.crt',
+                'timeout' => 5,
             ],
             'logging' => [
                 'enabled' => true,
@@ -274,6 +322,11 @@ final class SetupController extends BaseController
                 'label' => 'OpenSSL extension loaded',
                 'ok' => extension_loaded('openssl'),
                 'detail' => 'openssl',
+            ],
+            [
+                'label' => 'LDAP extension loaded (required for FreeIPA auth)',
+                'ok' => extension_loaded('ldap'),
+                'detail' => 'ldap',
             ],
         ];
     }

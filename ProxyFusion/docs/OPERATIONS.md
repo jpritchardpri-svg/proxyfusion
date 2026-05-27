@@ -71,12 +71,97 @@ ProxyFusion does not request public certificates. If internal TLS is required, t
 - `session.secure` to `true`
 - `security.trusted_proxies` with explicit reverse proxy IPs if using `X-Forwarded-Proto`
 
+## Nginx routing
+
+The installer blocks direct HTTP access to source directories (`app/`, `storage/`, etc.). The pattern must **not** include `config` as a path prefix — that would block the application route `POST /config/action` with HTTP 403 while `GET /config` still works.
+
+After changing `proxyfusion.nginx.conf`, reload Nginx:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
 ## ProxySQL Safety
 
 - Keep ProxySQL Admin bound to localhost unless a dedicated management network is required.
 - Use strong non-default ProxySQL Admin credentials.
 - Confirm which instance is active before user or config changes.
 - Review audit events and `storage/logs/app.log` after destructive actions.
+
+## FreeIPA / LDAP Authentication
+
+ProxyFusion can authenticate GUI users against FreeIPA (or any LDAP directory with a compatible schema). Local authentication remains available as break-glass when `auth.driver` is `ldap_or_local`.
+
+### Prerequisites
+
+1. Install the PHP LDAP extension (`php-ldap`).
+2. Create a dedicated FreeIPA service account with permission to read user entries.
+3. Optionally create an IPA group (for example `proxyfusion-admins`) and restrict GUI access with `ldap.allowed_groups`.
+4. Ensure PHP-FPM can reach the IPA server on LDAPS (`636`) or LDAP+StartTLS (`389`).
+
+### Example configuration
+
+After completing the setup wizard, edit `/opt/proxyfusion/config/config.php`:
+
+```php
+'auth' => [
+    'driver' => 'ldap_or_local',
+    'username' => 'admin',
+    'password_hash' => '...',
+],
+'ldap' => [
+    'host' => 'ipa.example.com',
+    'port' => 636,
+    'use_ssl' => true,
+    'base_dn' => 'cn=accounts,dc=example,dc=com',
+    'user_dn_template' => 'uid=%s,cn=users,cn=accounts,dc=example,dc=com',
+    'bind_dn' => 'uid=proxyfusion,cn=users,cn=accounts,dc=example,dc=com',
+    'bind_password_encrypted' => '...',
+    'allowed_groups' => ['proxyfusion-admins'],
+    'require_valid_cert' => true,
+    'ca_cert' => '/etc/ipa/ca.crt',
+],
+```
+
+Encrypt the service account password after setup:
+
+```bash
+sudo -u proxyfusion php -r '
+define("PROXYFUSION_ROOT", "/opt/proxyfusion");
+require "/opt/proxyfusion/app/bootstrap.php";
+echo App\Helpers\Crypto::encrypt("service-account-password"), PHP_EOL;
+'
+```
+
+Store the output in `ldap.bind_password_encrypted` and remove `ldap.bind_password`.
+
+### Drivers
+
+| Driver | Behavior |
+|--------|----------|
+| `local` | Config-file administrator only (default) |
+| `ldap` | FreeIPA/LDAP users only |
+| `ldap_or_local` | LDAP first, then local admin fallback |
+
+### SELinux and networking
+
+LDAP outbound connections require:
+
+```bash
+sudo setsebool -P httpd_can_network_connect 1
+```
+
+ProxySQL admin access still uses `httpd_can_network_connect_db`.
+
+### Verification
+
+```bash
+sudo ldapsearch -H ldaps://ipa.example.com -b "cn=accounts,dc=example,dc=com" \
+  -D "uid=proxyfusion,cn=users,cn=accounts,dc=example,dc=com" -W \
+  "(uid=testuser)" uid memberOf
+```
+
+Then sign in at `/login` with a permitted IPA user.
 
 ## Troubleshooting
 

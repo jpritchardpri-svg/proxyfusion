@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Database\Database;
+use App\Helpers\Logger;
+use PDOException;
+use Throwable;
 
 /**
  * ProxySQL dashboard and statistics queries.
@@ -14,19 +17,65 @@ use App\Database\Database;
 final class DashboardModel
 {
     /**
-     * @return array<string, mixed>
+     * @return array{data: array<string, mixed>, errors: list<string>}
      */
     public function getOverview(): array
     {
+        Database::fetchOne('SELECT 1 AS ok');
+
+        $data = [
+            'version' => null,
+            'uptime' => null,
+            'servers' => [],
+            'hostgroups' => [],
+            'connection_pool' => [],
+            'top_queries' => [],
+            'active_users' => [],
+            'runtime_status' => [
+                'users' => ['disk' => 0, 'runtime' => 0, 'synced' => true],
+                'servers' => ['disk' => 0, 'runtime' => 0, 'synced' => true],
+                'query_rules' => ['disk' => 0, 'runtime' => 0, 'synced' => true],
+            ],
+        ];
+        $errors = [];
+
+        $sections = [
+            'ProxySQL version' => static fn (self $model): mixed => $model->getVersion(),
+            'ProxySQL uptime' => static fn (self $model): mixed => $model->getUptime(),
+            'backend servers' => static fn (self $model): mixed => $model->getBackendServers(),
+            'hostgroups' => static fn (self $model): mixed => $model->getHostgroups(),
+            'connection pool statistics' => static fn (self $model): mixed => $model->getConnectionPoolStats(),
+            'top queries' => static fn (self $model): mixed => $model->getTopQueries(),
+            'active users' => static fn (self $model): mixed => $model->getActiveUsers(),
+            'runtime configuration status' => static fn (self $model): mixed => $model->getRuntimeConfigStatus(),
+        ];
+
+        $keys = [
+            'ProxySQL version' => 'version',
+            'ProxySQL uptime' => 'uptime',
+            'backend servers' => 'servers',
+            'hostgroups' => 'hostgroups',
+            'connection pool statistics' => 'connection_pool',
+            'top queries' => 'top_queries',
+            'active users' => 'active_users',
+            'runtime configuration status' => 'runtime_status',
+        ];
+
+        foreach ($sections as $label => $callback) {
+            try {
+                $data[$keys[$label]] = $callback($this);
+            } catch (Throwable $e) {
+                Logger::warning('Dashboard section failed', [
+                    'section' => $label,
+                    'message' => $e->getMessage(),
+                ]);
+                $errors[] = sprintf('%s: %s', $label, Database::userFacingError($e));
+            }
+        }
+
         return [
-            'version' => $this->getVersion(),
-            'uptime' => $this->getUptime(),
-            'servers' => $this->getBackendServers(),
-            'hostgroups' => $this->getHostgroups(),
-            'connection_pool' => $this->getConnectionPoolStats(),
-            'top_queries' => $this->getTopQueries(),
-            'active_users' => $this->getActiveUsers(),
-            'runtime_status' => $this->getRuntimeConfigStatus(),
+            'data' => $data,
+            'errors' => $errors,
         ];
     }
 
@@ -44,7 +93,11 @@ final class DashboardModel
              FROM global_variables
              WHERE variable_name = \'version\''
         ) ?? Database::fetchOne(
-            'SELECT \'version\' AS variable_name, version() AS variable_value'
+            'SELECT variable_name, variable_value
+             FROM global_variables
+             WHERE variable_name LIKE \'%version%\'
+             ORDER BY variable_name ASC
+             LIMIT 1'
         );
     }
 
@@ -53,15 +106,23 @@ final class DashboardModel
      */
     public function getUptime(): ?array
     {
-        return Database::fetchOne(
-            'SELECT variable_name, variable_value
-             FROM stats_memory_metrics
-             WHERE variable_name = \'ProxySQL_Uptime\''
-        ) ?? Database::fetchOne(
-            'SELECT \'ProxySQL_Uptime\' AS variable_name, variable_value
-             FROM global_variables
-             WHERE variable_name = \'ProxySQL_Uptime\''
-        );
+        try {
+            return Database::fetchOne(
+                'SELECT variable_name, variable_value
+                 FROM stats_memory_metrics
+                 WHERE variable_name = \'ProxySQL_Uptime\''
+            ) ?? Database::fetchOne(
+                'SELECT \'ProxySQL_Uptime\' AS variable_name, variable_value
+                 FROM global_variables
+                 WHERE variable_name = \'ProxySQL_Uptime\''
+            );
+        } catch (PDOException) {
+            return Database::fetchOne(
+                'SELECT \'ProxySQL_Uptime\' AS variable_name, variable_value
+                 FROM global_variables
+                 WHERE variable_name = \'ProxySQL_Uptime\''
+            );
+        }
     }
 
     /**
@@ -69,13 +130,21 @@ final class DashboardModel
      */
     public function getBackendServers(): array
     {
-        return Database::fetchAll(
-            'SELECT hostgroup_id, hostname, port, status, weight, compression,
-                    max_connections, max_replication_lag, use_ssl, max_latency_ms,
-                    comment
-             FROM runtime_mysql_servers
-             ORDER BY hostgroup_id ASC, hostname ASC, port ASC'
-        );
+        try {
+            return Database::fetchAll(
+                'SELECT hostgroup_id, hostname, port, status, weight, compression,
+                        max_connections, max_replication_lag, use_ssl, max_latency_ms,
+                        comment
+                 FROM runtime_mysql_servers
+                 ORDER BY hostgroup_id ASC, hostname ASC, port ASC'
+            );
+        } catch (PDOException) {
+            return Database::fetchAll(
+                'SELECT hostgroup_id, hostname, port, status, weight, max_connections, comment
+                 FROM runtime_mysql_servers
+                 ORDER BY hostgroup_id ASC, hostname ASC, port ASC'
+            );
+        }
     }
 
     /**
@@ -141,11 +210,18 @@ final class DashboardModel
      */
     public function getActiveUsers(): array
     {
+        // stats_mysql_users only exposes connection counters. User config columns
+        // such as default_hostgroup live on runtime_mysql_users / mysql_users.
         return Database::fetchAll(
-            'SELECT username, frontend_connections, frontend_max_connections,
-                    default_hostgroup, default_schema, active
-             FROM stats_mysql_users
-             ORDER BY frontend_connections DESC, username ASC'
+            'SELECT s.username,
+                    s.frontend_connections,
+                    s.frontend_max_connections,
+                    COALESCE(u.default_hostgroup, 0) AS default_hostgroup,
+                    COALESCE(u.default_schema, \'\') AS default_schema,
+                    COALESCE(u.active, 0) AS active
+             FROM stats_mysql_users s
+             LEFT JOIN runtime_mysql_users u ON u.username = s.username
+             ORDER BY s.frontend_connections DESC, s.username ASC'
         );
     }
 

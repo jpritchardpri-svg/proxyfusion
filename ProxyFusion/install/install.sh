@@ -105,7 +105,7 @@ install_packages() {
     if dnf -q module list php:8.3 &>/dev/null; then
         dnf module enable -y php:8.3
     fi
-    dnf install -y nginx php php-fpm php-pdo php-mysqlnd php-json php-mbstring php-xml php-sqlite3 rsync policycoreutils-python-utils logrotate
+    dnf install -y nginx php php-fpm php-pdo php-mysqlnd php-json php-mbstring php-xml php-sqlite3 php-ldap rsync policycoreutils-python-utils logrotate
     systemctl enable nginx php-fpm
 }
 
@@ -201,7 +201,7 @@ pm.max_children = 10
 pm.start_servers = 2
 pm.min_spare_servers = 1
 pm.max_spare_servers = 3
-php_admin_value[open_basedir] = ${INSTALL_ROOT}/app:${INSTALL_ROOT}/config:${INSTALL_ROOT}/public:${INSTALL_ROOT}/assets:${INSTALL_ROOT}/storage:${LOG_DIR}:/tmp
+php_admin_value[open_basedir] = ${INSTALL_ROOT}/app:${INSTALL_ROOT}/config:${INSTALL_ROOT}/public:${INSTALL_ROOT}/assets:${INSTALL_ROOT}/storage:${LOG_DIR}:/etc/ipa:/etc/pki/ipa:/tmp
 php_admin_flag[expose_php] = off
 php_admin_flag[display_errors] = off
 php_admin_value[session.use_strict_mode] = 1
@@ -267,7 +267,7 @@ ${allow_rules}        deny all;
         deny all;
     }
 
-    location ~ ^/(app|config|storage|install|rpm|systemd|docs|scripts)/ {
+    location ~ ^/(app|storage|install|rpm|systemd|docs|scripts)/ {
         deny all;
     }
 }
@@ -290,6 +290,7 @@ configure_selinux() {
         restorecon -Rv "${INSTALL_ROOT}" || true
         restorecon -Rv "${LOG_DIR}" || true
         setsebool -P httpd_can_network_connect_db 1
+        setsebool -P httpd_can_network_connect 1
     fi
 }
 

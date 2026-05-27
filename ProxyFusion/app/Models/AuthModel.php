@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Helpers\Config;
+use App\Helpers\LdapAuth;
 use App\Helpers\Logger;
 use App\Helpers\Session;
 
 /**
- * Local application authentication (not ProxySQL users).
+ * Application authentication (local and LDAP/FreeIPA).
  */
 final class AuthModel
 {
@@ -20,6 +21,74 @@ final class AuthModel
             return false;
         }
 
+        $driver = self::authDriver();
+
+        if ($driver === 'ldap' || $driver === 'ldap_or_local') {
+            if ($this->attemptLdap($username, $password)) {
+                return true;
+            }
+
+            if ($driver === 'ldap') {
+                Logger::warning('Failed LDAP login attempt', ['username' => $username]);
+                $this->recordFailedAttempt();
+                return false;
+            }
+        }
+
+        if ($driver === 'local' || $driver === 'ldap_or_local') {
+            return $this->attemptLocal($username, $password);
+        }
+
+        Logger::warning('Unknown auth driver configured', ['driver' => $driver]);
+        $this->recordFailedAttempt();
+
+        return false;
+    }
+
+    public function logout(): void
+    {
+        $user = Session::get('auth_user');
+        Session::destroy();
+        Session::start();
+
+        if (is_string($user)) {
+            Logger::info('User logged out', ['username' => $user]);
+        }
+    }
+
+    public function hashPassword(string $password): string
+    {
+        return password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
+    }
+
+    public static function authDriver(): string
+    {
+        $driver = Config::get('auth.driver', 'local');
+
+        return is_string($driver) ? $driver : 'local';
+    }
+
+    public static function usesLdap(): bool
+    {
+        $driver = self::authDriver();
+
+        return $driver === 'ldap' || $driver === 'ldap_or_local';
+    }
+
+    /**
+     * @return string
+     */
+    public static function passwordValidationRules(): string
+    {
+        if (self::usesLdap() && self::authDriver() === 'ldap') {
+            return 'required|string|min:1|max:128';
+        }
+
+        return 'required|string|min:12|max:128';
+    }
+
+    private function attemptLocal(string $username, string $password): bool
+    {
         $configUser = Config::get('auth.username');
         $hash = Config::get('auth.password_hash');
 
@@ -39,29 +108,49 @@ final class AuthModel
             return false;
         }
 
-        Session::regenerate();
-        Session::remove('login_failures');
-        Session::remove('login_block_until');
-        Session::set('auth_user', $username);
-        Logger::info('User logged in', ['username' => $username]);
+        $this->establishSession($username, 'local');
 
         return true;
     }
 
-    public function logout(): void
+    private function attemptLdap(string $username, string $password): bool
     {
-        $user = Session::get('auth_user');
-        Session::destroy();
-        Session::start();
-
-        if (is_string($user)) {
-            Logger::info('User logged out', ['username' => $user]);
+        $result = (new LdapAuth())->authenticate($username, $password);
+        if (($result['ok'] ?? false) !== true) {
+            return false;
         }
+
+        $authenticatedUser = $result['username'] ?? $username;
+        if (!is_string($authenticatedUser) || $authenticatedUser === '') {
+            return false;
+        }
+
+        $groups = $result['groups'] ?? [];
+        if (!is_array($groups)) {
+            $groups = [];
+        }
+
+        $this->establishSession($authenticatedUser, 'ldap', $groups);
+
+        return true;
     }
 
-    public function hashPassword(string $password): string
+    /**
+     * @param list<string> $groups
+     */
+    private function establishSession(string $username, string $method, array $groups = []): void
     {
-        return password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
+        Session::regenerate();
+        Session::remove('login_failures');
+        Session::remove('login_block_until');
+        Session::set('auth_user', $username);
+        Session::set('auth_method', $method);
+        Session::set('auth_groups', $groups);
+        Logger::info('User logged in', [
+            'username' => $username,
+            'method' => $method,
+            'groups' => $groups,
+        ]);
     }
 
     private function isRateLimited(): bool

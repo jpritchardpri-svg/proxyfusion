@@ -1,0 +1,47 @@
+---
+description: ProxySQL Admin Interface constraints for ProxyFusion queries and connections
+globs: ProxyFusion/app/**/*.php
+alwaysApply: true
+---
+
+# ProxySQL Admin Interface Rules
+
+ProxyFusion talks to ProxySQL on port **6032** via PDO. That endpoint is **not MySQL**. It is a limited admin protocol backed by SQLite schemas (`main`, `stats`). Treat every SQL statement as version- and schema-sensitive.
+
+## Connection — never do this
+
+- Do **not** put `charset=` in the PDO DSN (handshake `SET NAMES` → `Command not supported`).
+- Do **not** disable `PDO::ATTR_EMULATE_PREPARES` (native prepares → `COM_STMT_PREPARE` unsupported).
+- Do **not** use host `localhost` for TCP to ProxySQL; use `127.0.0.1` (`Database::normalizeHost()`).
+- Do **not** assume TLS on the admin listener unless explicitly configured.
+
+Use the pattern in `App\Database\Database`: emulated prepares, no DSN charset, 5s timeout.
+
+## SQL — never do this
+
+- Do **not** run arbitrary or dynamic SQL. Only predefined, reviewed statements.
+- Do **not** use MySQL-only functions unless verified (`version()`, `@@version`, etc. are risky fallbacks).
+- Do **not** assume `stats_*` tables share columns with config tables (`mysql_users`, `mysql_servers`, …).
+- Do **not** reference config columns on stats tables. Example bug: `default_hostgroup` on `stats_mysql_users` — that table only has `username`, `frontend_connections`, `frontend_max_connections`. Join `runtime_mysql_users` or query `mysql_users` separately.
+- Do **not** use `SELECT *` for new features unless comparing disk vs runtime tables intentionally (existing sync checks only).
+- Do **not** issue admin mutations except whitelisted `LOAD …` / `SAVE …` commands in `ConfigActionModel`.
+
+## Schema cheat sheet (MySQL admin)
+
+| Need | Query from | Not from |
+|------|------------|----------|
+| User connection counts | `stats_mysql_users` | `mysql_users` |
+| User config (hostgroup, active, password) | `mysql_users` / `runtime_mysql_users` | `stats_mysql_users` |
+| Backend server config | `mysql_servers` / `runtime_mysql_servers` | stats tables |
+| Pool / digest metrics | `stats_mysql_connection_pool`, `stats_mysql_query_digest` | config tables |
+
+Official references: [admin tables](https://github.com/sysown/proxysql/blob/master/doc/admin_tables.md), [stats tables](https://github.com/sysown/proxysql/blob/v3.0/doc/Stats_Tables.md).
+
+## Before adding or changing a query
+
+1. List exact column names for the target table in ProxySQL docs.
+2. If data spans config + stats, use an explicit `JOIN` with qualified columns — never guess stats columns.
+3. Prefer minimal column lists; add fallbacks only for known version differences (see `getBackendServers()`).
+4. Verify on a live admin session: `mysql -h 127.0.0.1 -P 6032 -u admin -p -e "SELECT …"`.
+
+When ProxySQL returns `ProxySQL Admin Error: no such column`, the fix is almost always a wrong table/column assumption — not auth, not SELinux.

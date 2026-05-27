@@ -9,6 +9,7 @@ use App\Helpers\Logger;
 use PDO;
 use PDOException;
 use RuntimeException;
+use Throwable;
 
 /**
  * PDO connection manager for ProxySQL Admin Interface.
@@ -27,7 +28,7 @@ final class Database
             return self::$connections[$instanceId];
         }
 
-        $host = $instance['host'] ?? '127.0.0.1';
+        $host = self::normalizeHost($instance['host'] ?? '127.0.0.1');
         $port = (int) ($instance['port'] ?? 6032);
         $username = $instance['username'] ?? 'admin';
         $password = $instance['password'] ?? null;
@@ -57,9 +58,11 @@ final class Database
             Logger::error('ProxySQL connection failed', [
                 'instance_id' => $instanceId,
                 'instance' => $instance['name'] ?? null,
+                'host' => $host,
+                'port' => $port,
                 'message' => $e->getMessage(),
             ]);
-            throw new RuntimeException('Unable to connect to ProxySQL Admin Interface.');
+            throw new RuntimeException(self::connectionDiagnostic($e));
         }
 
         return self::$connections[$instanceId];
@@ -129,6 +132,7 @@ final class Database
         string $password,
         bool $includeDebug = false
     ): array {
+        $host = self::normalizeHost($host);
         // Admin-safe DSN: no charset (avoids the post-handshake SET NAMES
         // that the ProxySQL admin module rejects as "Command not supported"),
         // no native prepares (admin module does not implement COM_STMT_PREPARE),
@@ -263,10 +267,37 @@ final class Database
                 'instance_id' => $instanceId,
                 'message' => $e->getMessage(),
             ]);
-            $stmt = $prepare(self::connection());
-            $stmt->execute($params);
-            return $stmt;
+            try {
+                $stmt = $prepare(self::connection());
+                $stmt->execute($params);
+                return $stmt;
+            } catch (PDOException $retryException) {
+                throw new RuntimeException(self::connectionDiagnostic($retryException), 0, $retryException);
+            }
         }
+    }
+
+    public static function userFacingError(Throwable $e): string
+    {
+        $current = $e;
+        while ($current !== null) {
+            if ($current instanceof RuntimeException && $current->getMessage() !== '') {
+                return $current->getMessage();
+            }
+            if ($current instanceof PDOException) {
+                return self::connectionDiagnostic($current);
+            }
+            $current = $current->getPrevious();
+        }
+
+        return 'An unexpected ProxySQL error occurred.';
+    }
+
+    public static function normalizeHost(string $host): string
+    {
+        $normalized = strtolower(trim($host));
+
+        return $normalized === 'localhost' ? '127.0.0.1' : trim($host);
     }
 
     private static function connectionDiagnostic(PDOException $e): string

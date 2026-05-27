@@ -6,7 +6,7 @@ ProxyFusion is an internal ProxySQL administration GUI for AlmaLinux 9. It conne
 
 - AlmaLinux 9 or compatible RHEL 9 host
 - Nginx, PHP-FPM, PHP 8.3
-- PHP extensions: `pdo`, `pdo_mysql`, `pdo_sqlite`, `json`, `mbstring`, `openssl`
+- PHP extensions: `pdo`, `pdo_mysql`, `pdo_sqlite`, `json`, `mbstring`, `openssl`, `ldap`
 - firewalld and SELinux enabled for the supported hardened install path
 - ProxySQL Admin Interface reachable from the ProxyFusion host, usually `127.0.0.1:6032`
 
@@ -122,7 +122,7 @@ ProxyFusion connects to the ProxySQL Admin Interface (MySQL protocol, port **603
 - PDO prepared statements for all parameterized queries
 - Whitelisted SQL only — no arbitrary query execution
 - CSRF tokens on all POST requests
-- Session-based authentication (separate from ProxySQL users)
+- Session-based authentication (local admin and optional FreeIPA/LDAP)
 - HTML output escaping via `e()` helper
 - Form input validation
 - No `shell_exec()`, no `eval()`

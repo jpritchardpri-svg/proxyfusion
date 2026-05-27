@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Helpers\InstanceContext;
 use App\Helpers\Logger;
+use App\Helpers\ProxySqlError;
 use App\Helpers\Session;
 use App\Models\ConfigActionModel;
 use App\Models\DashboardModel;
@@ -30,19 +32,30 @@ final class ConfigController extends BaseController
         $this->requireAuth();
 
         $runtimeStatus = null;
-        $error = null;
+        $connectionError = null;
 
         try {
+            $instance = InstanceContext::current();
             $runtimeStatus = $this->dashboard->getRuntimeConfigStatus();
         } catch (Throwable $e) {
             Logger::error('Config status load failed', ['message' => $e->getMessage()]);
-            $error = 'Unable to load runtime configuration status.';
+            try {
+                $instance = InstanceContext::current();
+            } catch (Throwable) {
+                $instance = null;
+            }
+
+            $connectionError = ProxySqlError::message(
+                $e,
+                'Unable to load runtime configuration status.',
+                is_array($instance) ? $instance : null
+            );
         }
 
         $this->render('config/actions', [
             'actions' => $this->configActions->availableActions(),
             'runtimeStatus' => $runtimeStatus,
-            'connectionError' => $error,
+            'connectionError' => $connectionError,
         ], 'Configuration Actions');
     }
 
@@ -66,7 +79,7 @@ final class ConfigController extends BaseController
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
             Logger::error('Config action failed', ['action' => $action, 'message' => $e->getMessage()]);
-            Session::flash('error', 'Configuration action failed.');
+            Session::flash('error', ProxySqlError::message($e, 'Configuration action failed.'));
         }
 
         redirect('/config');

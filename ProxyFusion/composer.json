@@ -10,7 +10,8 @@
     "ext-openssl": "*",
     "ext-pdo": "*",
     "ext-pdo_mysql": "*",
-    "ext-pdo_sqlite": "*"
+    "ext-pdo_sqlite": "*",
+    "ext-ldap": "*"
   },
   "scripts": {
     "syntax": "find app config public -name '*.php' -print0 | xargs -0 -n1 php -l"

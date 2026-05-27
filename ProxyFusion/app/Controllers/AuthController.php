@@ -23,7 +23,10 @@ final class AuthController extends BaseController
     public function loginForm(): void
     {
         $this->requireGuest();
-        $this->render('auth/login', [], 'Login');
+        $this->render('auth/login', [
+            'authDriver' => AuthModel::authDriver(),
+            'usesLdap' => AuthModel::usesLdap(),
+        ], 'Login');
     }
 
     public function login(): void
@@ -34,7 +37,7 @@ final class AuthController extends BaseController
         $validator = new Validator();
         $data = $validator->validate($_POST, [
             'username' => 'required|string|max:64|username',
-            'password' => 'required|string|min:12|max:128',
+            'password' => AuthModel::passwordValidationRules(),
         ]);
 
         if ($validator->fails()) {
