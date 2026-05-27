@@ -125,6 +125,12 @@
                 .then(function (data) {
                     result.className = 'setup-test-result form-actions--full alert ' + (data.ok ? 'alert--success' : 'alert--error');
                     result.textContent = data.message || (data.ok ? 'Connected successfully.' : 'Connection test failed.');
+                    if (data.detail) {
+                        var detail = document.createElement('pre');
+                        detail.className = 'setup-test-detail';
+                        detail.textContent = data.detail;
+                        result.appendChild(detail);
+                    }
                 })
                 .catch(function () {
                     result.className = 'setup-test-result form-actions--full alert alert--error';

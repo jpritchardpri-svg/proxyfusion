@@ -55,7 +55,11 @@ final class InstanceController extends BaseController
         $connectionTest = Database::testConnectionResult($data['host'], (int) $data['port'], $data['username'], $data['password']);
         if (!$connectionTest['ok']) {
             Session::flashInput($_POST);
-            Session::flash('error', 'Unable to connect to the ProxySQL Admin Interface. ' . $connectionTest['message']);
+            $errorMessage = 'Unable to connect to the ProxySQL Admin Interface. ' . $connectionTest['message'];
+            if (isset($connectionTest['detail']) && $connectionTest['detail'] !== '') {
+                $errorMessage .= ' [' . $connectionTest['detail'] . ']';
+            }
+            Session::flash('error', $errorMessage);
             redirect('/instances/create');
         }
 
@@ -101,7 +105,11 @@ final class InstanceController extends BaseController
         $connectionTest = Database::testConnectionResult($data['host'], (int) $data['port'], $data['username'], $testPassword);
         if (!$connectionTest['ok']) {
             Session::flashInput($_POST);
-            Session::flash('error', 'Unable to connect to the ProxySQL Admin Interface with the updated credentials. ' . $connectionTest['message']);
+            $errorMessage = 'Unable to connect to the ProxySQL Admin Interface with the updated credentials. ' . $connectionTest['message'];
+            if (isset($connectionTest['detail']) && $connectionTest['detail'] !== '') {
+                $errorMessage .= ' [' . $connectionTest['detail'] . ']';
+            }
+            Session::flash('error', $errorMessage);
             redirect('/instances/edit?id=' . $id);
         }
 

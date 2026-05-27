@@ -1,4 +1,4 @@
-/opt/proxyfusion/storage/logs/*.log {
+/var/log/proxyfusion/*.log /opt/proxyfusion/storage/logs/*.log {
     weekly
     rotate 12
     missingok

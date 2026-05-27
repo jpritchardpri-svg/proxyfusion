@@ -118,7 +118,7 @@ final class Database
     /**
      * Test connectivity and return a safe operator-facing diagnostic.
      *
-     * @return array{ok: bool, message: string}
+     * @return array{ok: bool, message: string, detail?: string}
      */
     public static function testConnectionResult(
         string $host,
@@ -128,6 +128,12 @@ final class Database
     ): array {
         try {
             $dsn = sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $host, $port);
+            $startedAt = microtime(true);
+            Logger::info('ProxySQL connection test started', [
+                'host' => $host,
+                'port' => $port,
+                'username' => $username,
+            ]);
             $pdo = new PDO($dsn, $username, $password, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -135,19 +141,28 @@ final class Database
                 PDO::ATTR_TIMEOUT => 5,
             ]);
             $pdo->query('SELECT 1');
+            Logger::info('ProxySQL connection test succeeded', [
+                'host' => $host,
+                'port' => $port,
+                'username' => $username,
+                'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
+            ]);
 
             return ['ok' => true, 'message' => 'Connected successfully.'];
         } catch (PDOException $e) {
             $message = self::connectionDiagnostic($e);
+            $detail = self::safeConnectionDetail($e);
             Logger::warning('ProxySQL setup connection test failed', [
                 'host' => $host,
                 'port' => $port,
                 'username' => $username,
-                'sqlstate' => $e->getCode(),
+                'sqlstate' => (string) $e->getCode(),
+                'native' => self::sanitizePdoMessage($e->getMessage()),
                 'message' => $message,
+                'detail' => $detail,
             ]);
 
-            return ['ok' => false, 'message' => $message];
+            return ['ok' => false, 'message' => $message, 'detail' => $detail];
         }
     }
 
@@ -187,31 +202,91 @@ final class Database
     private static function connectionDiagnostic(PDOException $e): string
     {
         $message = $e->getMessage();
+        $lower = strtolower($message);
+        $sqlstate = (string) $e->getCode();
 
-        if (str_contains($message, 'Connection refused')) {
-            return 'Connection refused. Confirm ProxySQL is running and listening on the configured host and port.';
+        if (str_contains($lower, 'no such file or directory')) {
+            return 'PDO tried a local MySQL socket instead of TCP. Use 127.0.0.1 (not localhost) so PHP opens a TCP connection to the ProxySQL admin listener.';
         }
 
-        if (str_contains($message, 'No route to host') || str_contains($message, 'Network is unreachable')) {
+        if (str_contains($lower, 'connection refused')) {
+            return 'Connection refused. ProxySQL is not listening on the configured host:port. Verify the admin listener (admin-mysql_ifaces) and that the service is running.';
+        }
+
+        if (str_contains($lower, 'no route to host') || str_contains($lower, 'network is unreachable')) {
             return 'Network unreachable. Confirm host routing and firewall rules between ProxyFusion and ProxySQL.';
         }
 
-        if (str_contains($message, 'timed out') || str_contains($message, 'Connection timed out')) {
-            return 'Connection timed out. Confirm firewalls and that ProxySQL admin is bound to the expected interface.';
+        if (str_contains($lower, 'cannot assign requested address')) {
+            return 'Cannot assign requested address. The configured host is not bound on this machine or the source interface is misconfigured.';
         }
 
-        if (str_contains($message, 'Access denied')) {
-            return 'Access denied. Confirm the ProxySQL admin username/password and whether the admin account is allowed from this host.';
+        if (str_contains($lower, 'timed out') || str_contains($lower, 'timeout')) {
+            return 'Connection timed out. Confirm firewalls/security groups and that the ProxySQL admin listener is reachable from this host.';
         }
 
-        if (str_contains($message, 'Permission denied')) {
-            return 'Permission denied by the host policy. On SELinux systems, label TCP 6032 as mysqld_port_t and keep httpd_can_network_connect_db enabled.';
+        if (str_contains($lower, 'access denied')) {
+            return 'Access denied. The ProxySQL admin username/password was rejected. Verify admin-admin_credentials and that this client host is permitted by the admin listener.';
         }
 
-        if (str_contains($message, 'could not find driver')) {
-            return 'PDO MySQL driver is unavailable to PHP-FPM.';
+        if (str_contains($lower, "is not allowed to connect") || str_contains($lower, 'host is blocked')) {
+            return 'This client host is not permitted by ProxySQL. Add the username with this host to admin-admin_credentials, or bind admin-mysql_ifaces to the expected interface.';
         }
 
-        return 'Unable to connect. Confirm ProxySQL admin host, port, credentials, and listener binding.';
+        if (str_contains($lower, 'permission denied')) {
+            return 'Permission denied by the host policy. On SELinux systems, label TCP 6032 as mysqld_port_t and enable httpd_can_network_connect_db.';
+        }
+
+        if (str_contains($lower, 'could not find driver')) {
+            return 'PDO MySQL driver is unavailable to PHP-FPM. Install php-mysqlnd / php-pdo_mysql and restart php-fpm.';
+        }
+
+        if (str_contains($lower, 'lost connection') || str_contains($lower, 'reading initial communication packet') || str_contains($lower, 'packets out of order')) {
+            return 'ProxySQL closed the connection during the handshake. Common causes: wrong port (3306 vs 6032), client offering SSL/TLS to a non-TLS admin listener, or the admin listener not actually serving the MySQL protocol on this socket.';
+        }
+
+        if (str_contains($lower, 'ssl') && (str_contains($lower, 'handshake') || str_contains($lower, 'connection error') || str_contains($lower, 'unknown error'))) {
+            return 'TLS handshake failed against the ProxySQL admin listener. The admin interface does not speak TLS by default. Confirm php.ini does not force pdo_mysql.default_socket SSL and that the listener actually serves TLS.';
+        }
+
+        if (str_contains($lower, 'authentication plugin') || str_contains($lower, 'auth_plugin')) {
+            return 'MySQL authentication plugin negotiation failed. ProxySQL admin speaks mysql_native_password; ensure mysqlnd is being used and no client-side caching_sha2_password override is forced.';
+        }
+
+        if (str_contains($lower, 'unknown to the client') || str_contains($lower, 'server sent charset')) {
+            return 'Character set negotiation failed. Use utf8mb4 against ProxySQL admin and ensure the PHP mysqlnd driver is loaded.';
+        }
+
+        if (str_contains($lower, 'open_basedir')) {
+            return 'PHP-FPM open_basedir blocked an internal write while preparing the connection. Add the affected path to open_basedir.';
+        }
+
+        $sanitized = self::sanitizePdoMessage($message);
+
+        return sprintf(
+            'Unable to connect (SQLSTATE %s). Confirm ProxySQL admin host, port, credentials, and listener binding. Underlying error: %s',
+            $sqlstate !== '' ? $sqlstate : 'unknown',
+            $sanitized
+        );
+    }
+
+    private static function safeConnectionDetail(PDOException $e): string
+    {
+        $sanitized = self::sanitizePdoMessage($e->getMessage());
+        $sqlstate = (string) $e->getCode();
+
+        return sprintf('SQLSTATE %s: %s', $sqlstate !== '' ? $sqlstate : 'unknown', $sanitized);
+    }
+
+    private static function sanitizePdoMessage(string $message): string
+    {
+        $sanitized = preg_replace('/password=[^;\s]*/i', 'password=[REDACTED]', $message) ?? $message;
+        $sanitized = preg_replace('/(pass(word)?\s*[=:]\s*)\S+/i', '$1[REDACTED]', $sanitized) ?? $sanitized;
+
+        if (mb_strlen($sanitized) > 400) {
+            $sanitized = mb_substr($sanitized, 0, 397) . '...';
+        }
+
+        return $sanitized;
     }
 }

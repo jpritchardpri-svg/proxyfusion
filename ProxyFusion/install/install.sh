@@ -6,6 +6,7 @@ set -euo pipefail
 
 DOMAIN="proxyfusion.local"
 INSTALL_ROOT="/opt/proxyfusion"
+LOG_DIR="/var/log/proxyfusion"
 NGINX_CONF="/etc/nginx/conf.d/proxyfusion.conf"
 PHP_FPM_SOCK="/run/php-fpm/proxyfusion.sock"
 WEB_USER="nginx"
@@ -134,6 +135,8 @@ deploy_application() {
 
     mkdir -p "${INSTALL_ROOT}/storage/logs" "${INSTALL_ROOT}/storage/sessions" "${INSTALL_ROOT}/config"
     touch "${INSTALL_ROOT}/storage/logs/.gitkeep" "${INSTALL_ROOT}/storage/sessions/.gitkeep"
+    mkdir -p "${LOG_DIR}"
+    touch "${LOG_DIR}/error.log"
 
     if [[ ! -f "${INSTALL_ROOT}/config/config.php" ]]; then
         cp "${INSTALL_ROOT}/config/config.php.example" "${INSTALL_ROOT}/config/config.php"
@@ -158,6 +161,10 @@ apply_runtime_permissions() {
     chown -R "${APP_USER}:${WEB_USER}" "${INSTALL_ROOT}/storage"
     chmod 0750 "${INSTALL_ROOT}/storage" "${INSTALL_ROOT}/storage/logs" "${INSTALL_ROOT}/storage/sessions"
     chmod 0640 "${INSTALL_ROOT}"/storage/*.sqlite 2>/dev/null || true
+
+    chown -R "${APP_USER}:${WEB_USER}" "${LOG_DIR}"
+    chmod 0750 "${LOG_DIR}"
+    chmod 0640 "${LOG_DIR}/error.log"
 
     chown -R root:"${WEB_USER}" "${INSTALL_ROOT}/install" "${INSTALL_ROOT}/scripts"
     chmod 0750 "${INSTALL_ROOT}/install" "${INSTALL_ROOT}/scripts"
@@ -194,7 +201,7 @@ pm.max_children = 10
 pm.start_servers = 2
 pm.min_spare_servers = 1
 pm.max_spare_servers = 3
-php_admin_value[open_basedir] = ${INSTALL_ROOT}/app:${INSTALL_ROOT}/config:${INSTALL_ROOT}/public:${INSTALL_ROOT}/assets:${INSTALL_ROOT}/storage:/tmp
+php_admin_value[open_basedir] = ${INSTALL_ROOT}/app:${INSTALL_ROOT}/config:${INSTALL_ROOT}/public:${INSTALL_ROOT}/assets:${INSTALL_ROOT}/storage:${LOG_DIR}:/tmp
 php_admin_flag[expose_php] = off
 php_admin_flag[display_errors] = off
 php_admin_value[session.use_strict_mode] = 1
@@ -278,8 +285,10 @@ configure_selinux() {
         semanage fcontext -a -t httpd_sys_content_t "${INSTALL_ROOT}(/.*)?" 2>/dev/null || true
         semanage fcontext -a -t httpd_sys_rw_content_t "${INSTALL_ROOT}/storage(/.*)?" 2>/dev/null || true
         semanage fcontext -a -t httpd_sys_rw_content_t "${INSTALL_ROOT}/config(/.*)?" 2>/dev/null || true
+        semanage fcontext -a -t httpd_log_t "${LOG_DIR}(/.*)?" 2>/dev/null || true
         semanage port -a -t mysqld_port_t -p tcp 6032 2>/dev/null || semanage port -m -t mysqld_port_t -p tcp 6032
         restorecon -Rv "${INSTALL_ROOT}" || true
+        restorecon -Rv "${LOG_DIR}" || true
         setsebool -P httpd_can_network_connect_db 1
     fi
 }
@@ -320,6 +329,7 @@ ProxyFusion installation complete.
   URL:      http://${DOMAIN}:${LISTEN_PORT}/
   App root: ${INSTALL_ROOT}
   Logs:     ${INSTALL_ROOT}/storage/logs/app.log
+  ErrorLog: ${LOG_DIR}/error.log
   SQLite:   ${INSTALL_ROOT}/storage/proxyfusion.sqlite
   PHP-FPM:  unix:${PHP_FPM_SOCK}
   Allowed:  ${ALLOW_CIDRS[*]}

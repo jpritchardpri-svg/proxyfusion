@@ -58,16 +58,6 @@ final class Logger
             return;
         }
 
-        $path = Config::get('logging.path');
-        if (!is_string($path) || $path === '') {
-            $path = PROXYFUSION_ROOT . '/storage/logs/app.log';
-        }
-
-        $dir = dirname($path);
-        if (!is_dir($dir)) {
-            mkdir($dir, 0750, true);
-        }
-
         $message = Redactor::text($message);
         $context = Redactor::context($context);
         $contextJson = $context !== [] ? ' ' . (json_encode($context, JSON_UNESCAPED_SLASHES) ?: '{}') : '';
@@ -79,6 +69,45 @@ final class Logger
             $contextJson
         );
 
-        @file_put_contents($path, $line, FILE_APPEND | LOCK_EX);
+        foreach (self::resolveTargets() as $target) {
+            if (self::writeLine($target, $line)) {
+                return;
+            }
+        }
+
+        error_log(rtrim($line, "\n"));
+    }
+
+    /**
+     * Resolve ordered list of candidate log paths. The configured path is
+     * tried first, then the always-in-open_basedir storage path.
+     *
+     * @return list<string>
+     */
+    private static function resolveTargets(): array
+    {
+        $storagePath = PROXYFUSION_ROOT . '/storage/logs/app.log';
+        $configured = Config::get('logging.path');
+        $targets = [];
+
+        if (is_string($configured) && $configured !== '') {
+            $targets[] = $configured;
+        }
+
+        if (!in_array($storagePath, $targets, true)) {
+            $targets[] = $storagePath;
+        }
+
+        return $targets;
+    }
+
+    private static function writeLine(string $path, string $line): bool
+    {
+        $dir = dirname($path);
+        if (!@is_dir($dir) && !@mkdir($dir, 0750, true) && !@is_dir($dir)) {
+            return false;
+        }
+
+        return @file_put_contents($path, $line, FILE_APPEND | LOCK_EX) !== false;
     }
 }

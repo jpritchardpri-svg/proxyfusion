@@ -72,9 +72,14 @@ getent passwd %{app_user} >/dev/null || \
 
 %post
 mkdir -p %{install_root}/storage/logs %{install_root}/storage/sessions %{install_root}/config
+mkdir -p /var/log/proxyfusion
+touch /var/log/proxyfusion/error.log
 chown -R %{app_user}:%{web_user} %{install_root}/storage
 chown -R %{app_user}:%{app_user} %{install_root}/config
+chown -R %{app_user}:%{web_user} /var/log/proxyfusion
 chmod 0750 %{install_root}/storage %{install_root}/storage/logs %{install_root}/storage/sessions
+chmod 0750 /var/log/proxyfusion
+chmod 0640 /var/log/proxyfusion/error.log
 chown root:%{web_user} %{install_root}
 chmod 0750 %{install_root}
 chown -R root:%{web_user} %{install_root}/app %{install_root}/assets %{install_root}/public
@@ -95,8 +100,10 @@ if command -v getenforce >/dev/null 2>&1 && [ "$(getenforce)" != "Disabled" ]; t
     semanage fcontext -a -t httpd_sys_content_t "%{install_root}(/.*)?" 2>/dev/null || true
     semanage fcontext -a -t httpd_sys_rw_content_t "%{install_root}/storage(/.*)?" 2>/dev/null || true
     semanage fcontext -a -t httpd_sys_rw_content_t "%{install_root}/config(/.*)?" 2>/dev/null || true
+    semanage fcontext -a -t httpd_log_t "/var/log/proxyfusion(/.*)?" 2>/dev/null || true
     semanage port -a -t mysqld_port_t -p tcp 6032 2>/dev/null || semanage port -m -t mysqld_port_t -p tcp 6032 >/dev/null 2>&1 || true
     restorecon -Rv %{install_root} >/dev/null 2>&1 || true
+    restorecon -Rv /var/log/proxyfusion >/dev/null 2>&1 || true
     setsebool -P httpd_can_network_connect_db 1 >/dev/null 2>&1 || true
 fi
 

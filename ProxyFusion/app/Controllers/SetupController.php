@@ -109,7 +109,11 @@ final class SetupController extends BaseController
 
         if (!$connectionTest['ok']) {
             Session::flashInput($_POST);
-            Session::flash('error', 'Unable to connect to ProxySQL Admin Interface. ' . $connectionTest['message']);
+            $errorMessage = 'Unable to connect to ProxySQL Admin Interface. ' . $connectionTest['message'];
+            if (isset($connectionTest['detail']) && $connectionTest['detail'] !== '') {
+                $errorMessage .= ' [' . $connectionTest['detail'] . ']';
+            }
+            Session::flash('error', $errorMessage);
             redirect('/setup');
         }
 

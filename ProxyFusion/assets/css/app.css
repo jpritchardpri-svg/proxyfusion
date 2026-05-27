@@ -438,6 +438,13 @@ a:hover { color: var(--accent-hover); text-decoration: underline; }
 
 .setup-test-result:empty { display: none; }
 
+.setup-test-detail {
+    margin: 0.75rem 0 0;
+    white-space: pre-wrap;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+}
+
 .inline-form { display: inline; }
 
 /* Buttons */
