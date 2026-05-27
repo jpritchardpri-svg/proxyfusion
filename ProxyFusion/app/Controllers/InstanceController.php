@@ -52,9 +52,10 @@ final class InstanceController extends BaseController
 
         $data = $this->validateInstance(isCreate: true);
 
-        if (!Database::testConnection($data['host'], (int) $data['port'], $data['username'], $data['password'])) {
+        $connectionTest = Database::testConnectionResult($data['host'], (int) $data['port'], $data['username'], $data['password']);
+        if (!$connectionTest['ok']) {
             Session::flashInput($_POST);
-            Session::flash('error', 'Unable to connect to the ProxySQL Admin Interface.');
+            Session::flash('error', 'Unable to connect to the ProxySQL Admin Interface. ' . $connectionTest['message']);
             redirect('/instances/create');
         }
 
@@ -97,9 +98,10 @@ final class InstanceController extends BaseController
         $existing = $this->instances->find($id, includeSecret: true);
         $testPassword = (string) ($data['password'] !== '' ? $data['password'] : ($existing['password'] ?? ''));
 
-        if (!Database::testConnection($data['host'], (int) $data['port'], $data['username'], $testPassword)) {
+        $connectionTest = Database::testConnectionResult($data['host'], (int) $data['port'], $data['username'], $testPassword);
+        if (!$connectionTest['ok']) {
             Session::flashInput($_POST);
-            Session::flash('error', 'Unable to connect to the ProxySQL Admin Interface with the updated credentials.');
+            Session::flash('error', 'Unable to connect to the ProxySQL Admin Interface with the updated credentials. ' . $connectionTest['message']);
             redirect('/instances/edit?id=' . $id);
         }
 

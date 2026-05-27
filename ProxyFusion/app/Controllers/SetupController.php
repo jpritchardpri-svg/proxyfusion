@@ -100,14 +100,16 @@ final class SetupController extends BaseController
             redirect('/setup');
         }
 
-        if (!Database::testConnection(
+        $connectionTest = Database::testConnectionResult(
             $data['proxysql_host'],
             (int) $data['proxysql_port'],
             $data['proxysql_username'],
             $data['proxysql_password']
-        )) {
+        );
+
+        if (!$connectionTest['ok']) {
             Session::flashInput($_POST);
-            Session::flash('error', 'Unable to connect to ProxySQL Admin Interface. Check credentials and port 6032.');
+            Session::flash('error', 'Unable to connect to ProxySQL Admin Interface. ' . $connectionTest['message']);
             redirect('/setup');
         }
 

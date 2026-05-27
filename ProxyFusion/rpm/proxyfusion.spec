@@ -75,9 +75,11 @@ mkdir -p %{install_root}/storage/logs %{install_root}/storage/sessions %{install
 chown -R %{app_user}:%{web_user} %{install_root}/storage
 chown -R %{app_user}:%{app_user} %{install_root}/config
 chmod 0750 %{install_root}/storage %{install_root}/storage/logs %{install_root}/storage/sessions
-chmod -R o-rwx %{install_root}/app %{install_root}/config %{install_root}/storage
-chown -R root:%{app_user} %{install_root}/app
-chmod -R g+rX %{install_root}/app
+chown root:%{web_user} %{install_root}
+chmod 0750 %{install_root}
+chmod -R o-rwx %{install_root}/app %{install_root}/assets %{install_root}/public %{install_root}/config %{install_root}/storage
+chown -R root:%{web_user} %{install_root}/app %{install_root}/assets %{install_root}/public
+chmod -R g+rX %{install_root}/app %{install_root}/assets %{install_root}/public
 chmod 0750 %{install_root}/install/*.sh %{install_root}/scripts/*.sh 2>/dev/null || true
 
 if [ ! -f %{install_root}/config/config.php ]; then

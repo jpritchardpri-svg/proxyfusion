@@ -112,6 +112,20 @@ final class Database
         string $username,
         string $password
     ): bool {
+        return self::testConnectionResult($host, $port, $username, $password)['ok'] === true;
+    }
+
+    /**
+     * Test connectivity and return a safe operator-facing diagnostic.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public static function testConnectionResult(
+        string $host,
+        int $port,
+        string $username,
+        string $password
+    ): array {
         try {
             $dsn = sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $host, $port);
             $pdo = new PDO($dsn, $username, $password, [
@@ -122,9 +136,18 @@ final class Database
             ]);
             $pdo->query('SELECT 1');
 
-            return true;
-        } catch (PDOException) {
-            return false;
+            return ['ok' => true, 'message' => 'Connected successfully.'];
+        } catch (PDOException $e) {
+            $message = self::connectionDiagnostic($e);
+            Logger::warning('ProxySQL setup connection test failed', [
+                'host' => $host,
+                'port' => $port,
+                'username' => $username,
+                'sqlstate' => $e->getCode(),
+                'message' => $message,
+            ]);
+
+            return ['ok' => false, 'message' => $message];
         }
     }
 
@@ -159,5 +182,32 @@ final class Database
             $stmt->execute($params);
             return $stmt;
         }
+    }
+
+    private static function connectionDiagnostic(PDOException $e): string
+    {
+        $message = $e->getMessage();
+
+        if (str_contains($message, 'Connection refused')) {
+            return 'Connection refused. Confirm ProxySQL is running and listening on the configured host and port.';
+        }
+
+        if (str_contains($message, 'No route to host') || str_contains($message, 'Network is unreachable')) {
+            return 'Network unreachable. Confirm host routing and firewall rules between ProxyFusion and ProxySQL.';
+        }
+
+        if (str_contains($message, 'timed out') || str_contains($message, 'Connection timed out')) {
+            return 'Connection timed out. Confirm firewalls and that ProxySQL admin is bound to the expected interface.';
+        }
+
+        if (str_contains($message, 'Access denied')) {
+            return 'Access denied. Confirm the ProxySQL admin username/password and whether the admin account is allowed from this host.';
+        }
+
+        if (str_contains($message, 'could not find driver')) {
+            return 'PDO MySQL driver is unavailable to PHP-FPM.';
+        }
+
+        return 'Unable to connect. Confirm ProxySQL admin host, port, credentials, and listener binding.';
     }
 }

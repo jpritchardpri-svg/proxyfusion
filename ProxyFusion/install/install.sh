@@ -146,9 +146,11 @@ deploy_application() {
     chmod 0750 "${INSTALL_ROOT}/storage" "${INSTALL_ROOT}/storage/logs" "${INSTALL_ROOT}/storage/sessions"
     chmod 0640 "${INSTALL_ROOT}/config/config.php" 2>/dev/null || true
     chmod 0640 "${INSTALL_ROOT}"/storage/*.sqlite 2>/dev/null || true
-    chmod -R o-rwx "${INSTALL_ROOT}/app" "${INSTALL_ROOT}/config" "${INSTALL_ROOT}/storage"
-    chown -R root:"${APP_USER}" "${INSTALL_ROOT}/app"
-    chmod -R g+rX "${INSTALL_ROOT}/app"
+    chown root:"${WEB_USER}" "${INSTALL_ROOT}"
+    chmod 0750 "${INSTALL_ROOT}"
+    chmod -R o-rwx "${INSTALL_ROOT}/app" "${INSTALL_ROOT}/assets" "${INSTALL_ROOT}/public" "${INSTALL_ROOT}/config" "${INSTALL_ROOT}/storage"
+    chown -R root:"${WEB_USER}" "${INSTALL_ROOT}/app" "${INSTALL_ROOT}/assets" "${INSTALL_ROOT}/public"
+    chmod -R g+rX "${INSTALL_ROOT}/app" "${INSTALL_ROOT}/assets" "${INSTALL_ROOT}/public"
     chmod 0750 "${INSTALL_ROOT}/install/"*.sh "${INSTALL_ROOT}/scripts/"*.sh 2>/dev/null || true
 }
 
