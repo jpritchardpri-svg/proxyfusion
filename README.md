@@ -5,7 +5,7 @@ ProxyFusion is an internal ProxySQL administration GUI for AlmaLinux 9. It provi
 ## Install
 
 ```bash
-git clone <repository-url> /tmp/proxyfusion
+git clone git@repo1.internal.workshopfusion.com:root/proxyfusion.git /tmp/proxyfusion
 cd /tmp/proxyfusion/ProxyFusion
 sudo bash install/install.sh --domain proxyfusion.internal --allow-cidr 10.20.30.0/24
 ```
