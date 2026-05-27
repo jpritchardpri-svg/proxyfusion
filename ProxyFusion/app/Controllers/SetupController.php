@@ -104,7 +104,8 @@ final class SetupController extends BaseController
             $data['proxysql_host'],
             (int) $data['proxysql_port'],
             $data['proxysql_username'],
-            $data['proxysql_password']
+            $data['proxysql_password'],
+            includeDebug: true
         );
 
         if (!$connectionTest['ok']) {
@@ -112,6 +113,9 @@ final class SetupController extends BaseController
             $errorMessage = 'Unable to connect to ProxySQL Admin Interface. ' . $connectionTest['message'];
             if (isset($connectionTest['detail']) && $connectionTest['detail'] !== '') {
                 $errorMessage .= ' [' . $connectionTest['detail'] . ']';
+            }
+            if (isset($connectionTest['debug']) && is_array($connectionTest['debug'])) {
+                $errorMessage .= ' [debug: ' . self::formatDebug($connectionTest['debug']) . ']';
             }
             Session::flash('error', $errorMessage);
             redirect('/setup');
@@ -211,10 +215,33 @@ final class SetupController extends BaseController
             $data['proxysql_host'],
             (int) $data['proxysql_port'],
             $data['proxysql_username'],
-            $data['proxysql_password']
+            $data['proxysql_password'],
+            includeDebug: true
         );
 
         json_response($result, $result['ok'] ? 200 : 422);
+    }
+
+    /**
+     * Render a debug payload as a single inline string for flash messages.
+     *
+     * @param array<string, mixed> $debug
+     */
+    private static function formatDebug(array $debug): string
+    {
+        $pairs = [];
+        foreach ($debug as $key => $value) {
+            if (is_array($value)) {
+                $value = json_encode($value, JSON_UNESCAPED_SLASHES) ?: '?';
+            } elseif (is_bool($value)) {
+                $value = $value ? 'true' : 'false';
+            } else {
+                $value = (string) $value;
+            }
+            $pairs[] = $key . '=' . $value;
+        }
+
+        return implode(', ', $pairs);
     }
 
     /**

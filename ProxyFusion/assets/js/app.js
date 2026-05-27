@@ -131,6 +131,20 @@
                         detail.textContent = data.detail;
                         result.appendChild(detail);
                     }
+                    if (data.debug && typeof data.debug === 'object') {
+                        var debugBox = document.createElement('pre');
+                        debugBox.className = 'setup-test-detail';
+                        var lines = ['What was sent to PDO:'];
+                        Object.keys(data.debug).forEach(function (key) {
+                            var value = data.debug[key];
+                            if (typeof value === 'object' && value !== null) {
+                                value = JSON.stringify(value);
+                            }
+                            lines.push('  ' + key + ' = ' + value);
+                        });
+                        debugBox.textContent = lines.join('\n');
+                        result.appendChild(debugBox);
+                    }
                 })
                 .catch(function () {
                     result.className = 'setup-test-result form-actions--full alert alert--error';

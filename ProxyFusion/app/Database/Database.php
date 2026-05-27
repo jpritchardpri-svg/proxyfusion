@@ -31,24 +31,26 @@ final class Database
         $port = (int) ($instance['port'] ?? 6032);
         $username = $instance['username'] ?? 'admin';
         $password = $instance['password'] ?? null;
-        $charset = $instance['charset'] ?? 'utf8mb4';
 
         if ($password === null) {
             $instanceWithSecret = (new \App\Models\ProxyInstanceModel())->find($instanceId, includeSecret: true);
             $password = $instanceWithSecret['password'] ?? null;
         }
 
-        if (!is_string($host) || $port < 1 || $port > 65535 || !is_string($username) || !is_string($password) || !is_string($charset)) {
+        if (!is_string($host) || $port < 1 || $port > 65535 || !is_string($username) || !is_string($password)) {
             throw new RuntimeException('Invalid ProxySQL database configuration.');
         }
 
-        $dsn = sprintf('mysql:host=%s;port=%d;charset=%s', $host, $port, $charset);
+        // The ProxySQL admin module does not implement COM_STMT_PREPARE and
+        // rejects a handshake-time charset init command, so we use emulated
+        // prepares (COM_QUERY with client-side binding) and no DSN charset.
+        $dsn = sprintf('mysql:host=%s;port=%d', $host, $port);
 
         try {
             self::$connections[$instanceId] = new PDO($dsn, $username, $password, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::ATTR_EMULATE_PREPARES => true,
                 PDO::ATTR_TIMEOUT => 5,
             ]);
         } catch (PDOException $e) {
@@ -118,16 +120,25 @@ final class Database
     /**
      * Test connectivity and return a safe operator-facing diagnostic.
      *
-     * @return array{ok: bool, message: string, detail?: string}
+     * @return array{ok: bool, message: string, detail?: string, debug?: array<string, mixed>}
      */
     public static function testConnectionResult(
         string $host,
         int $port,
         string $username,
-        string $password
+        string $password,
+        bool $includeDebug = false
     ): array {
+        // Admin-safe DSN: no charset (avoids the post-handshake SET NAMES
+        // that the ProxySQL admin module rejects as "Command not supported"),
+        // no native prepares (admin module does not implement COM_STMT_PREPARE),
+        // direct exec via query() which uses COM_QUERY.
+        $dsn = sprintf('mysql:host=%s;port=%d', $host, $port);
+        $debug = $includeDebug
+            ? self::buildDebugPayload($dsn, $host, $port, $username, $password)
+            : null;
+
         try {
-            $dsn = sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $host, $port);
             $startedAt = microtime(true);
             Logger::info('ProxySQL connection test started', [
                 'host' => $host,
@@ -137,7 +148,7 @@ final class Database
             $pdo = new PDO($dsn, $username, $password, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::ATTR_EMULATE_PREPARES => true,
                 PDO::ATTR_TIMEOUT => 5,
             ]);
             $pdo->query('SELECT 1');
@@ -148,7 +159,12 @@ final class Database
                 'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
             ]);
 
-            return ['ok' => true, 'message' => 'Connected successfully.'];
+            $result = ['ok' => true, 'message' => 'Connected successfully.'];
+            if ($debug !== null) {
+                $result['debug'] = $debug;
+            }
+
+            return $result;
         } catch (PDOException $e) {
             $message = self::connectionDiagnostic($e);
             $detail = self::safeConnectionDetail($e);
@@ -162,8 +178,62 @@ final class Database
                 'detail' => $detail,
             ]);
 
-            return ['ok' => false, 'message' => $message, 'detail' => $detail];
+            $result = ['ok' => false, 'message' => $message, 'detail' => $detail];
+            if ($debug !== null) {
+                $result['debug'] = $debug;
+            }
+
+            return $result;
         }
+    }
+
+    /**
+     * Build a non-secret diagnostic payload describing the connection attempt.
+     * The password is never returned in the clear; only its length and a
+     * partial mask (first + last character) are exposed to assist the operator
+     * in confirming that the wizard transmitted what they expect.
+     *
+     * @return array<string, mixed>
+     */
+    private static function buildDebugPayload(string $dsn, string $host, int $port, string $username, string $password): array
+    {
+        $passwordLength = strlen($password);
+        if ($passwordLength === 0) {
+            $passwordMask = '(empty)';
+        } elseif ($passwordLength === 1) {
+            $passwordMask = '*';
+        } elseif ($passwordLength <= 4) {
+            $passwordMask = $password[0] . str_repeat('*', $passwordLength - 1);
+        } else {
+            $passwordMask = $password[0] . str_repeat('*', $passwordLength - 2) . $password[$passwordLength - 1];
+        }
+
+        $clientUser = '(unknown)';
+        if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
+            $pw = @posix_getpwuid(posix_geteuid());
+            if (is_array($pw) && isset($pw['name'])) {
+                $clientUser = (string) $pw['name'];
+            }
+        }
+
+        return [
+            'dsn' => $dsn,
+            'host' => $host,
+            'port' => $port,
+            'username' => $username,
+            'password_length' => $passwordLength,
+            'password_mask' => $passwordMask,
+            'pdo_drivers' => PDO::getAvailableDrivers(),
+            'mysqlnd_loaded' => extension_loaded('mysqlnd'),
+            'php_version' => PHP_VERSION,
+            'php_sapi' => PHP_SAPI,
+            'effective_os_user' => $clientUser,
+            'driver_options' => [
+                'PDO::ATTR_ERRMODE' => 'EXCEPTION',
+                'PDO::ATTR_EMULATE_PREPARES' => true,
+                'PDO::ATTR_TIMEOUT' => 5,
+            ],
+        ];
     }
 
     public static function disconnect(?int $instanceId = null): void
@@ -231,6 +301,14 @@ final class Database
 
         if (str_contains($lower, "is not allowed to connect") || str_contains($lower, 'host is blocked')) {
             return 'This client host is not permitted by ProxySQL. Add the username with this host to admin-admin_credentials, or bind admin-mysql_ifaces to the expected interface.';
+        }
+
+        if (str_contains($lower, 'command not supported')) {
+            return 'ProxySQL admin rejected a client capability sent during handshake (returned "Command not supported"). PHP-PDO/mysqlnd is likely sending COM_STMT_PREPARE, a charset init command, or COM_CHANGE_USER that the admin module does not implement. Retry with the DSN charset removed and PDO::ATTR_EMULATE_PREPARES set to true.';
+        }
+
+        if (str_contains($lower, 'invalid authorization specification')) {
+            return 'Invalid authorization specification (SQLSTATE 28000). Credentials were rejected or the client sent an auth method/capability the ProxySQL admin module does not accept.';
         }
 
         if (str_contains($lower, 'permission denied')) {
