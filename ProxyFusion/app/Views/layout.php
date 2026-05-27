@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title><?= e($pageTitle ?? 'ProxyFusion') ?> — <?= e($appName ?? 'ProxyFusion') ?></title>
+    <title><?= e($documentTitle ?? $pageTitle ?? 'ProxyFusion') ?> — <?= e($appName ?? 'ProxyFusion') ?></title>
     <link rel="stylesheet" href="<?= url('/assets/css/app.css') ?>">
 </head>
 <body>
@@ -19,14 +19,18 @@
         <a href="<?= url('/dashboard') ?>" class="nav-link<?= str_contains($uri, 'dashboard') || $uri === url('/') ? ' nav-link--active' : '' ?>">Dashboard</a>
         <a href="<?= url('/instances') ?>" class="nav-link<?= str_contains($uri, '/instances') ? ' nav-link--active' : '' ?>">Instances</a>
         <a href="<?= url('/users') ?>" class="nav-link<?= str_contains($uri, '/users') ? ' nav-link--active' : '' ?>">Users</a>
-        <a href="<?= url('/config') ?>" class="nav-link<?= str_contains($uri, '/config') ? ' nav-link--active' : '' ?>">Config Actions</a>
+        <a href="<?= url('/servers') ?>" class="nav-link<?= str_contains($uri, '/servers') ? ' nav-link--active' : '' ?>">Servers</a>
+        <a href="<?= url('/hostgroups') ?>" class="nav-link<?= str_contains($uri, '/hostgroups') ? ' nav-link--active' : '' ?>">Hostgroups</a>
+        <a href="<?= url('/config') ?>" class="nav-link<?= str_contains($uri, '/config') ? ' nav-link--active' : '' ?>">Config</a>
     </nav>
     <div class="topbar__user">
         <?php if (!empty($currentInstance) && is_array($currentInstance)): ?>
-            <form method="post" action="<?= url('/instances/switch') ?>" class="inline-form instance-switcher">
+            <form method="post" action="<?= url('/instances/switch') ?>" class="inline-form instance-switcher" id="instance-switcher-form">
                 <?= $csrfField ?? '' ?>
+                <input type="hidden" name="return_to" value="<?= e($requestReturnPath ?? '/dashboard') ?>">
                 <label class="sr-only" for="active-instance">Active ProxySQL instance</label>
-                <select id="active-instance" name="id" onchange="this.form.submit()">
+                <span class="instance-switcher__label">Instance</span>
+                <select id="active-instance" name="id" data-instance-switcher>
                     <?php foreach (($availableInstances ?? []) as $instance): ?>
                         <option value="<?= (int) $instance['id'] ?>" <?= (int) $instance['id'] === (int) $currentInstance['id'] ? 'selected' : '' ?>>
                             <?= e((string) $instance['name']) ?> (<?= e((string) $instance['host']) ?>:<?= (int) $instance['port'] ?>)
@@ -57,6 +61,9 @@
 
 <footer class="footer">
     <span>ProxyFusion — ProxySQL Administration</span>
+    <?php if (!empty($currentInstanceLabel)): ?>
+        <span class="footer__instance"><?= e((string) $currentInstanceLabel) ?></span>
+    <?php endif; ?>
 </footer>
 
 <script src="<?= url('/assets/js/app.js') ?>" defer></script>

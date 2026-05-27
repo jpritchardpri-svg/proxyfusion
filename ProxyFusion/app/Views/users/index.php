@@ -14,8 +14,23 @@
 
 <div class="alert alert--info">
     Changes to mysql_users require <strong>LOAD MYSQL USERS TO RUNTIME</strong> to take effect.
-    Use <a href="<?= url('/config') ?>">Config Actions</a> to load or save configuration.
+    Use <a href="<?= url('/config') ?>">Config Actions</a> to load, save, or reload runtime from disk.
 </div>
+
+<?php if (is_array($userDiagnostics ?? null) && (
+    ($userDiagnostics['duplicate_usernames'] ?? []) !== []
+    || (int) ($userDiagnostics['runtime_count'] ?? 0) > (int) ($userDiagnostics['disk_count'] ?? 0)
+)): ?>
+    <div class="alert alert--danger">
+        <strong>Duplicate or extra runtime users detected.</strong>
+        Disk: <?= (int) ($userDiagnostics['disk_count'] ?? 0) ?>,
+        runtime rows: <?= (int) ($userDiagnostics['runtime_count'] ?? 0) ?>.
+        <?php if (($userDiagnostics['duplicate_usernames'] ?? []) !== []): ?>
+            Duplicates: <?= e(implode(', ', $userDiagnostics['duplicate_usernames'])) ?>.
+        <?php endif; ?>
+        Run <strong>RELOAD MYSQL USERS RUNTIME FROM DISK</strong> on the Config Actions page.
+    </div>
+<?php endif; ?>
 
 <div class="table-wrap">
     <table class="data-table sortable">

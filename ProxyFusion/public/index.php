@@ -12,7 +12,9 @@ use App\Controllers\AuthController;
 use App\Controllers\ConfigController;
 use App\Controllers\DashboardController;
 use App\Controllers\HealthController;
+use App\Controllers\HostgroupController;
 use App\Controllers\InstanceController;
+use App\Controllers\ServerController;
 use App\Controllers\SetupController;
 use App\Controllers\UserController;
 use App\Helpers\Router;
@@ -53,6 +55,20 @@ $router->get('/users/edit', UserController::class, 'edit');
 $router->post('/users/edit', UserController::class, 'update');
 $router->post('/users/delete', UserController::class, 'delete');
 $router->post('/users/toggle', UserController::class, 'toggle');
+
+$router->get('/servers', ServerController::class, 'index');
+$router->get('/servers/create', ServerController::class, 'create');
+$router->post('/servers/create', ServerController::class, 'store');
+$router->get('/servers/edit', ServerController::class, 'edit');
+$router->post('/servers/edit', ServerController::class, 'update');
+$router->post('/servers/delete', ServerController::class, 'delete');
+
+$router->get('/hostgroups', HostgroupController::class, 'index');
+$router->get('/hostgroups/create', HostgroupController::class, 'create');
+$router->post('/hostgroups/create', HostgroupController::class, 'store');
+$router->get('/hostgroups/edit', HostgroupController::class, 'edit');
+$router->post('/hostgroups/edit', HostgroupController::class, 'update');
+$router->post('/hostgroups/delete', HostgroupController::class, 'delete');
 
 $router->get('/config', ConfigController::class, 'index');
 $router->post('/config/action', ConfigController::class, 'action');

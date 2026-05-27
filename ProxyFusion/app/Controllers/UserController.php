@@ -9,6 +9,7 @@ use App\Helpers\AuditLogger;
 use App\Helpers\InstanceContext;
 use App\Helpers\Session;
 use App\Helpers\Validator;
+use App\Models\RuntimeDiagnosticsModel;
 use App\Models\UserModel;
 use Throwable;
 
@@ -31,16 +32,19 @@ final class UserController extends BaseController
         try {
             $userList = $this->users->all();
             $hostgroups = $this->users->hostgroupOptions();
+            $userDiagnostics = (new RuntimeDiagnosticsModel())->userDiagnostics();
         } catch (Throwable $e) {
             Logger::error('User list failed', ['message' => $e->getMessage()]);
             Session::flash('error', 'Unable to load ProxySQL users.');
             $userList = [];
             $hostgroups = [0];
+            $userDiagnostics = null;
         }
 
         $this->render('users/index', [
             'users' => $userList,
             'hostgroups' => $hostgroups,
+            'userDiagnostics' => $userDiagnostics,
         ], 'User Management');
     }
 

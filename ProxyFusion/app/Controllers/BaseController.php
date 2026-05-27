@@ -33,8 +33,17 @@ abstract class BaseController
             }
         }
 
+        $currentInstanceLabel = is_array($currentInstance) ? instance_label($currentInstance) : null;
+        $resolvedTitle = $title;
+        if ($title !== '' && $currentInstanceLabel !== null) {
+            $resolvedTitle = $title . ' · ' . $currentInstanceLabel;
+        }
+
         view($view, array_merge([
             'pageTitle' => $title,
+            'documentTitle' => $resolvedTitle,
+            'currentInstanceLabel' => $currentInstanceLabel,
+            'requestReturnPath' => current_request_path(),
             'appName' => Config::get('app.name', 'ProxyFusion'),
             'csrfField' => Csrf::field(),
             'csrfToken' => Csrf::token(),

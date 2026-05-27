@@ -10,6 +10,7 @@ use App\Helpers\ProxySqlError;
 use App\Helpers\Session;
 use App\Models\ConfigActionModel;
 use App\Models\DashboardModel;
+use App\Models\RuntimeDiagnosticsModel;
 use InvalidArgumentException;
 use Throwable;
 
@@ -33,10 +34,12 @@ final class ConfigController extends BaseController
 
         $runtimeStatus = null;
         $connectionError = null;
+        $userDiagnostics = null;
 
         try {
             $instance = InstanceContext::current();
             $runtimeStatus = $this->dashboard->getRuntimeConfigStatus();
+            $userDiagnostics = (new RuntimeDiagnosticsModel())->userDiagnostics();
         } catch (Throwable $e) {
             Logger::error('Config status load failed', ['message' => $e->getMessage()]);
             try {
@@ -56,6 +59,7 @@ final class ConfigController extends BaseController
             'actions' => $this->configActions->availableActions(),
             'runtimeStatus' => $runtimeStatus,
             'connectionError' => $connectionError,
+            'userDiagnostics' => $userDiagnostics,
         ], 'Configuration Actions');
     }
 

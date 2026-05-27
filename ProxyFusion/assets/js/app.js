@@ -81,6 +81,26 @@
     });
 
     /**
+     * ProxySQL instance switcher (CSP blocks inline onchange handlers).
+     */
+    document.querySelectorAll('[data-instance-switcher]').forEach(function (select) {
+        var previousValue = select.value;
+
+        select.addEventListener('change', function () {
+            if (select.value === previousValue) {
+                return;
+            }
+
+            var form = select.closest('form');
+            if (!form) {
+                return;
+            }
+
+            form.submit();
+        });
+    });
+
+    /**
      * First-run ProxySQL connection test.
      */
     var setupTestButton = document.getElementById('setup-test-connection');

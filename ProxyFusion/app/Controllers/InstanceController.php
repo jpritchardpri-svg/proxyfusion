@@ -161,18 +161,22 @@ final class InstanceController extends BaseController
         $this->verifyCsrf();
 
         $id = $this->idFromRequest();
+        $returnTo = safe_return_path(
+            is_string($_POST['return_to'] ?? null) ? $_POST['return_to'] : null
+        );
 
         try {
             InstanceContext::setCurrent($id);
             Database::disconnect();
+            $instance = InstanceContext::current();
             AuditLogger::record('proxy_instance.switched', $id);
-            Session::flash('success', 'Active ProxySQL instance changed.');
+            Session::flash('success', 'Active instance switched to ' . instance_label($instance) . '.');
         } catch (Throwable $e) {
             Logger::error('Instance switch failed', ['id' => $id, 'message' => $e->getMessage()]);
             Session::flash('error', 'Unable to switch ProxySQL instance.');
         }
 
-        redirect('/dashboard');
+        redirect($returnTo);
     }
 
     public function testActive(): void

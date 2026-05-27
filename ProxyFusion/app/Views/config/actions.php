@@ -1,7 +1,13 @@
 <?php
-/** @var array<string, array{label: string, description: string, type: string}> $actions */
+/** @var array<string, array{label: string, description: string, type: string, confirm: string}> $actions */
 /** @var array<string, mixed>|null $runtimeStatus */
 /** @var string|null $connectionError */
+/** @var array<string, mixed>|null $userDiagnostics */
+
+$groupedActions = [
+    'Load / Save' => ['load_mysql_users', 'save_mysql_users', 'load_mysql_servers', 'save_mysql_servers', 'load_mysql_query_rules', 'save_mysql_query_rules'],
+    'Reload Runtime From Disk' => ['reload_mysql_users_runtime', 'reload_mysql_servers_runtime', 'reload_mysql_query_rules_runtime', 'reload_all_runtime_from_disk'],
+];
 ?>
 
 <div class="page-header">
@@ -20,6 +26,27 @@
     $sectionErrors = [];
     require PROXYFUSION_ROOT . '/app/Views/partials/proxysql_connection_error.php';
     ?>
+<?php endif; ?>
+
+<?php if (is_array($userDiagnostics) && (
+    ($userDiagnostics['duplicate_usernames'] ?? []) !== []
+    || ($userDiagnostics['extra_runtime_usernames'] ?? []) !== []
+    || (int) ($userDiagnostics['runtime_count'] ?? 0) > (int) ($userDiagnostics['disk_count'] ?? 0)
+)): ?>
+    <div class="alert alert--danger">
+        <strong>Runtime user drift detected.</strong>
+        Disk users: <strong><?= (int) ($userDiagnostics['disk_count'] ?? 0) ?></strong>,
+        runtime rows: <strong><?= (int) ($userDiagnostics['runtime_count'] ?? 0) ?></strong>.
+        <?php if (($userDiagnostics['duplicate_usernames'] ?? []) !== []): ?>
+            Duplicate runtime usernames:
+            <strong><?= e(implode(', ', $userDiagnostics['duplicate_usernames'])) ?></strong>.
+        <?php endif; ?>
+        <?php if (($userDiagnostics['extra_runtime_usernames'] ?? []) !== []): ?>
+            Runtime-only users:
+            <strong><?= e(implode(', ', $userDiagnostics['extra_runtime_usernames'])) ?></strong>.
+        <?php endif; ?>
+        Use <strong>RELOAD MYSQL USERS RUNTIME FROM DISK</strong> below to clear runtime and rebuild from disk.
+    </div>
 <?php endif; ?>
 
 <?php if ($runtimeStatus !== null): ?>
@@ -56,28 +83,38 @@
     </section>
 <?php endif; ?>
 
-<section class="section">
-    <h2>Available Actions</h2>
-    <div class="action-grid">
-        <?php foreach ($actions as $key => $action): ?>
-            <div class="action-card">
-                <div class="action-card__header">
-                    <span class="badge badge--<?= e($action['type']) ?>"><?= e(strtoupper($action['type'])) ?></span>
-                    <h3><?= e($action['label']) ?></h3>
+<?php foreach ($groupedActions as $groupLabel => $actionKeys): ?>
+    <section class="section">
+        <h2><?= e($groupLabel) ?></h2>
+        <?php if ($groupLabel === 'Reload Runtime From Disk'): ?>
+            <p class="text-muted">
+                These actions delete all rows from the runtime table first, then run the matching LOAD command from disk.
+                Use this when runtime has duplicate or stale entries that a normal LOAD cannot remove.
+            </p>
+        <?php endif; ?>
+        <div class="action-grid">
+            <?php foreach ($actionKeys as $key): ?>
+                <?php $action = $actions[$key] ?? null; ?>
+                <?php if ($action === null) { continue; } ?>
+                <div class="action-card">
+                    <div class="action-card__header">
+                        <span class="badge badge--<?= e($action['type']) ?>"><?= e(strtoupper($action['type'])) ?></span>
+                        <h3><?= e($action['label']) ?></h3>
+                    </div>
+                    <p class="text-muted"><?= e($action['description']) ?></p>
+                    <form method="post" action="<?= url('/config/action') ?>" data-confirm="<?= e($action['confirm']) ?>">
+                        <?= $csrfField ?>
+                        <?= $currentInstanceField ?? '' ?>
+                        <input type="hidden" name="action" value="<?= e($key) ?>">
+                        <button type="submit" class="btn btn--<?= $action['type'] === 'reload' ? 'danger' : ($action['type'] === 'save' ? 'primary' : 'secondary') ?> btn--block">Execute</button>
+                    </form>
                 </div>
-                <p class="text-muted"><?= e($action['description']) ?></p>
-                <form method="post" action="<?= url('/config/action') ?>" data-confirm="Execute: <?= e($action['label']) ?>?">
-                    <?= $csrfField ?>
-                    <?= $currentInstanceField ?? '' ?>
-                    <input type="hidden" name="action" value="<?= e($key) ?>">
-                    <button type="submit" class="btn btn--<?= $action['type'] === 'save' ? 'primary' : 'secondary' ?> btn--block">Execute</button>
-                </form>
-            </div>
-        <?php endforeach; ?>
-    </div>
-</section>
+            <?php endforeach; ?>
+        </div>
+    </section>
+<?php endforeach; ?>
 
 <div class="alert alert--warning">
-    <strong>Important:</strong> LOAD actions apply disk configuration to runtime.
-    SAVE actions persist runtime configuration to disk. Use with care in production environments.
+    <strong>Important:</strong> Normal LOAD merges disk into runtime and may leave duplicate runtime rows behind.
+    RELOAD clears runtime first. SAVE persists runtime to disk. Use with care in production.
 </div>

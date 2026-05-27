@@ -159,3 +159,67 @@ function truncate(string $value, int $length = 100): string
 
     return mb_substr($value, 0, $length - 1) . '…';
 }
+
+/**
+ * @param array<string, mixed>|null $instance
+ */
+function instance_label(?array $instance): string
+{
+    if ($instance === null) {
+        return 'Unknown instance';
+    }
+
+    return sprintf(
+        '%s (%s:%d)',
+        (string) ($instance['name'] ?? 'Instance'),
+        (string) ($instance['host'] ?? 'unknown'),
+        (int) ($instance['port'] ?? 0)
+    );
+}
+
+/**
+ * Current app-relative request path for post-action redirects.
+ */
+function current_request_path(): string
+{
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+    if (!is_string($path) || $path === '') {
+        return '/dashboard';
+    }
+
+    $base = Config::get('app.base_path', '');
+    if (is_string($base) && $base !== '' && str_starts_with($path, $base)) {
+        $path = substr($path, strlen($base)) ?: '/';
+    }
+
+    if ($path === '/instances/switch') {
+        return '/dashboard';
+    }
+
+    return $path;
+}
+
+/**
+ * Restrict return paths to same-application relative URLs.
+ */
+function safe_return_path(?string $path): string
+{
+    if (!is_string($path) || $path === '' || !str_starts_with($path, '/')) {
+        return '/dashboard';
+    }
+
+    if (str_starts_with($path, '//') || str_contains($path, '://') || str_contains($path, '..')) {
+        return '/dashboard';
+    }
+
+    $base = Config::get('app.base_path', '');
+    if (is_string($base) && $base !== '' && str_starts_with($path, $base)) {
+        $path = substr($path, strlen($base)) ?: '/';
+    }
+
+    if ($path === '/instances/switch') {
+        return '/dashboard';
+    }
+
+    return $path;
+}
