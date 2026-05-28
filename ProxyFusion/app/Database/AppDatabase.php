@@ -94,6 +94,62 @@ final class AppDatabase
             $db->exec('CREATE INDEX IF NOT EXISTS idx_audit_events_occurred_at ON audit_events (occurred_at)');
             $db->exec('CREATE INDEX IF NOT EXISTS idx_audit_events_instance_id ON audit_events (instance_id)');
         });
+
+        self::applyMigration(3, static function (PDO $db): void {
+            $db->exec(
+                'CREATE TABLE IF NOT EXISTS app_users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )'
+            );
+            $db->exec('CREATE INDEX IF NOT EXISTS idx_app_users_enabled ON app_users (enabled, username)');
+
+            $count = (int) $db->query('SELECT COUNT(*) FROM app_users')->fetchColumn();
+            if ($count > 0) {
+                return;
+            }
+
+            $username = Config::get('auth.username');
+            $hash = Config::get('auth.password_hash');
+            if (!is_string($username) || !is_string($hash) || $hash === '') {
+                return;
+            }
+
+            $now = gmdate('c');
+            $insert = $db->prepare(
+                'INSERT INTO app_users (username, password_hash, enabled, created_at, updated_at)
+                 VALUES (:username, :password_hash, 1, :created_at, :updated_at)'
+            );
+            $insert->execute([
+                'username' => $username,
+                'password_hash' => $hash,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        });
+
+        self::applyMigration(4, static function (PDO $db): void {
+            $db->exec(
+                'CREATE TABLE IF NOT EXISTS config_backups (
+                    backup_id TEXT PRIMARY KEY,
+                    instance_id INTEGER NOT NULL,
+                    created_at TEXT NOT NULL,
+                    created_by TEXT,
+                    proxysql_version TEXT,
+                    backup_type TEXT NOT NULL,
+                    notes TEXT,
+                    checksum TEXT NOT NULL,
+                    modules TEXT NOT NULL,
+                    json_payload TEXT NOT NULL,
+                    FOREIGN KEY(instance_id) REFERENCES proxy_instances(id) ON DELETE CASCADE
+                )'
+            );
+            $db->exec('CREATE INDEX IF NOT EXISTS idx_config_backups_instance ON config_backups (instance_id, created_at DESC)');
+        });
     }
 
     private static function applyMigration(int $version, callable $migration): void

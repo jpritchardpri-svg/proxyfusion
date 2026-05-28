@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Helpers\Logger;
 use App\Helpers\AuditLogger;
+use App\Helpers\BackupModule;
 use App\Helpers\InstanceContext;
+use App\Helpers\Logger;
+use App\Helpers\PreChangeBackup;
 use App\Helpers\Session;
 use App\Helpers\Validator;
 use App\Models\RuntimeDiagnosticsModel;
@@ -68,6 +70,10 @@ final class UserController extends BaseController
         $data = $this->validateUserForm(isCreate: true);
 
         try {
+            PreChangeBackup::create(
+                BackupModule::modulesForMutation('users'),
+                'Before ProxySQL user create'
+            );
             $this->users->create($data);
             $instance = InstanceContext::current();
             AuditLogger::record('proxysql_user.created', (int) $instance['id'], ['username' => $data['username'] ?? null]);
@@ -117,6 +123,10 @@ final class UserController extends BaseController
         $data = $this->validateUserForm(isCreate: false, fixedUsername: $username);
 
         try {
+            PreChangeBackup::create(
+                BackupModule::modulesForMutation('users'),
+                'Before ProxySQL user update: ' . $username
+            );
             $this->users->update($username, $data);
             $instance = InstanceContext::current();
             AuditLogger::record('proxysql_user.updated', (int) $instance['id'], ['username' => $username]);
@@ -139,6 +149,10 @@ final class UserController extends BaseController
         $username = $this->getUsernameParam();
 
         try {
+            PreChangeBackup::create(
+                BackupModule::modulesForMutation('users'),
+                'Before ProxySQL user delete: ' . $username
+            );
             $this->users->delete($username);
             $instance = InstanceContext::current();
             AuditLogger::record('proxysql_user.deleted', (int) $instance['id'], ['username' => $username]);
@@ -166,6 +180,10 @@ final class UserController extends BaseController
         }
 
         try {
+            PreChangeBackup::create(
+                BackupModule::modulesForMutation('users'),
+                'Before ProxySQL user toggle: ' . $username
+            );
             $this->users->setActive($username, $active);
             $instance = InstanceContext::current();
             AuditLogger::record('proxysql_user.toggled', (int) $instance['id'], [

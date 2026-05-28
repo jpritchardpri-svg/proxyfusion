@@ -75,10 +75,11 @@ return [
 
     'logging' => [
         'enabled' => true,
-        // Must reside inside the PHP-FPM open_basedir list. Defaults to the
-        // application's storage path. /var/log/proxyfusion/error.log is also
-        // supported but only if that path is added to open_basedir.
-        'path' => '/opt/proxyfusion/storage/logs/app.log',
+        'dir' => '/var/log/proxyfusion',
         'level' => 'info',
+    ],
+
+    'backup' => [
+        'dir' => '/var/backups/proxyfusion/config',
     ],
 ];

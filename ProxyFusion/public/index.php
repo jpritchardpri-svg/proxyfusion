@@ -8,6 +8,7 @@ declare(strict_types=1);
  * @package ProxyFusion
  */
 
+use App\Controllers\BackupController;
 use App\Controllers\AuthController;
 use App\Controllers\ConfigController;
 use App\Controllers\DashboardController;
@@ -15,6 +16,7 @@ use App\Controllers\HealthController;
 use App\Controllers\HostgroupController;
 use App\Controllers\InstanceController;
 use App\Controllers\ServerController;
+use App\Controllers\SettingsController;
 use App\Controllers\SetupController;
 use App\Controllers\UserController;
 use App\Helpers\Router;
@@ -72,5 +74,23 @@ $router->post('/hostgroups/delete', HostgroupController::class, 'delete');
 
 $router->get('/config', ConfigController::class, 'index');
 $router->post('/config/action', ConfigController::class, 'action');
+
+$router->get('/backups', BackupController::class, 'index');
+$router->post('/backups/create', BackupController::class, 'create');
+$router->get('/backups/view', BackupController::class, 'view');
+$router->get('/backups/compare', BackupController::class, 'compare');
+$router->get('/backups/download', BackupController::class, 'download');
+$router->post('/backups/upload', BackupController::class, 'upload');
+$router->post('/backups/restore', BackupController::class, 'restore');
+
+$router->get('/settings', SettingsController::class, 'index');
+$router->get('/settings/operators/create', SettingsController::class, 'createOperator');
+$router->post('/settings/operators/create', SettingsController::class, 'storeOperator');
+$router->get('/settings/operators/edit', SettingsController::class, 'editOperator');
+$router->post('/settings/operators/edit', SettingsController::class, 'updateOperator');
+$router->post('/settings/operators/delete', SettingsController::class, 'deleteOperator');
+$router->post('/settings/operators/toggle', SettingsController::class, 'toggleOperator');
+$router->post('/settings/authentication', SettingsController::class, 'saveAuthentication');
+$router->post('/settings/authentication/test', SettingsController::class, 'testLdap');
 
 $router->dispatch();

@@ -7,11 +7,16 @@ After=network.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/bin/chown -R proxyfusion:nginx /opt/proxyfusion/storage
+ExecStart=/bin/chown -R proxyfusion:nginx /var/log/proxyfusion
+ExecStart=/bin/chown -R proxyfusion:nginx /var/backups/proxyfusion/config
 ExecStart=/bin/chown root:nginx /opt/proxyfusion
 ExecStart=/bin/chown -R root:nginx /opt/proxyfusion/app /opt/proxyfusion/assets /opt/proxyfusion/public
 ExecStart=/bin/chmod 0750 /opt/proxyfusion
 ExecStart=/bin/chmod -R g+rX,o-rwx /opt/proxyfusion/app /opt/proxyfusion/assets /opt/proxyfusion/public
-ExecStart=/bin/chmod 0750 /opt/proxyfusion/storage /opt/proxyfusion/storage/logs /opt/proxyfusion/storage/sessions
+ExecStart=/bin/chmod 0750 /opt/proxyfusion/storage /opt/proxyfusion/storage/sessions
+ExecStart=/bin/chmod 0750 /var/log/proxyfusion
+ExecStart=/bin/chmod 0750 /var/backups/proxyfusion/config
+ExecStart=/bin/sh -c 'chmod 0640 /var/log/proxyfusion/*.log 2>/dev/null || true'
 ExecStart=/bin/sh -c 'test ! -f /opt/proxyfusion/config/config.php || chmod 0640 /opt/proxyfusion/config/config.php'
 ExecStart=/bin/sh -c 'chmod 0640 /opt/proxyfusion/storage/*.sqlite 2>/dev/null || true'
 

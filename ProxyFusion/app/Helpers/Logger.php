@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace App\Helpers;
 
 /**
- * Simple file logger.
+ * File logger. All ProxyFusion logs are written under /var/log/proxyfusion/.
  */
 final class Logger
 {
+    private const DEFAULT_LOG_DIR = '/var/log/proxyfusion';
+
+    /** @var list<string> */
+    private const ALLOWED_LOGS = ['error', 'access', 'change', 'install'];
+
     private const LEVELS = [
         'debug' => 0,
         'info' => 1,
@@ -37,24 +42,79 @@ final class Logger
     }
 
     /**
+     * Authentication and session events.
+     *
+     * @param array<string, mixed> $context
+     */
+    public static function access(string $message, array $context = []): void
+    {
+        self::write('access', 'INFO', $message, $context, false);
+    }
+
+    /**
+     * Production-changing operator actions.
+     *
+     * @param array<string, mixed> $context
+     */
+    public static function change(string $message, array $context = []): void
+    {
+        self::write('change', 'INFO', $message, $context, false);
+    }
+
+    /**
+     * Setup, install, and migration events.
+     *
+     * @param array<string, mixed> $context
+     */
+    public static function install(string $message, array $context = []): void
+    {
+        self::write('install', 'INFO', $message, $context, false);
+    }
+
+    /**
      * @param array<string, mixed> $context
      */
     private static function log(string $level, string $message, array $context): void
     {
+        self::write('error', strtoupper($level), $message, $context, true, $level);
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private static function write(
+        string $logName,
+        string $levelLabel,
+        string $message,
+        array $context,
+        bool $respectLevel,
+        ?string $levelKey = null
+    ): void {
         if (!(bool) Config::get('logging.enabled', true)) {
             return;
         }
 
-        $configuredLevel = Config::get('logging.level', 'info');
-        if (!is_string($configuredLevel)) {
-            $configuredLevel = 'info';
-        }
-        $configuredLevel = strtolower($configuredLevel);
-        if (!array_key_exists($configuredLevel, self::LEVELS)) {
-            $configuredLevel = 'info';
+        if ($respectLevel) {
+            $configuredLevel = Config::get('logging.level', 'info');
+            if (!is_string($configuredLevel)) {
+                $configuredLevel = 'info';
+            }
+            $configuredLevel = strtolower($configuredLevel);
+            if (!array_key_exists($configuredLevel, self::LEVELS)) {
+                $configuredLevel = 'info';
+            }
+
+            $levelKey ??= strtolower($levelLabel);
+            if (!array_key_exists($levelKey, self::LEVELS)) {
+                $levelKey = 'info';
+            }
+
+            if (self::LEVELS[$levelKey] < self::LEVELS[$configuredLevel]) {
+                return;
+            }
         }
 
-        if (self::LEVELS[$level] < self::LEVELS[$configuredLevel]) {
+        if (!in_array($logName, self::ALLOWED_LOGS, true)) {
             return;
         }
 
@@ -64,55 +124,36 @@ final class Logger
         $line = sprintf(
             "[%s] %s: %s%s\n",
             date('Y-m-d H:i:s'),
-            strtoupper($level),
+            $levelLabel,
             $message,
             $contextJson
         );
 
-        foreach (self::resolveTargets() as $target) {
-            if (self::writeLine($target, $line)) {
-                return;
-            }
-        }
-
-        error_log(rtrim($line, "\n"));
+        self::writeLine(self::logPath($logName), $line);
     }
 
-    /**
-     * Resolve ordered list of candidate log paths. The configured path is
-     * tried first, then the always-in-open_basedir storage path.
-     *
-     * @return list<string>
-     */
-    private static function resolveTargets(): array
+    private static function logDir(): string
     {
-        $storagePath = PROXYFUSION_ROOT . '/storage/logs/app.log';
-        $configured = Config::get('logging.path');
-        $targets = [];
-
-        if (is_string($configured) && $configured !== '') {
-            $targets[] = $configured;
+        $dir = Config::get('logging.dir', self::DEFAULT_LOG_DIR);
+        if (!is_string($dir) || $dir === '') {
+            $dir = self::DEFAULT_LOG_DIR;
         }
 
-        if (!in_array($storagePath, $targets, true)) {
-            $targets[] = $storagePath;
-        }
-
-        $legacyPath = '/var/log/proxyfusion/error.log';
-        if (!in_array($legacyPath, $targets, true)) {
-            $targets[] = $legacyPath;
-        }
-
-        return $targets;
+        return rtrim($dir, '/');
     }
 
-    private static function writeLine(string $path, string $line): bool
+    private static function logPath(string $logName): string
+    {
+        return self::logDir() . '/' . $logName . '.log';
+    }
+
+    private static function writeLine(string $path, string $line): void
     {
         $dir = dirname($path);
-        if (!@is_dir($dir) && !@mkdir($dir, 0750, true) && !@is_dir($dir)) {
-            return false;
+        if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+            return;
         }
 
-        return @file_put_contents($path, $line, FILE_APPEND | LOCK_EX) !== false;
+        @file_put_contents($path, $line, FILE_APPEND | LOCK_EX);
     }
 }

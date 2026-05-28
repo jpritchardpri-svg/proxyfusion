@@ -8,6 +8,7 @@ use App\Database\AppDatabase;
 use App\Database\Database;
 use App\Helpers\Config;
 use App\Helpers\Crypto;
+use App\Helpers\Logger;
 use App\Helpers\Session;
 use App\Helpers\Validator;
 use App\Models\AuthModel;
@@ -198,12 +199,16 @@ final class SetupController extends BaseController
             ],
             'logging' => [
                 'enabled' => true,
-                'path' => PROXYFUSION_ROOT . '/storage/logs/app.log',
+                'dir' => '/var/log/proxyfusion',
                 'level' => 'info',
+            ],
+            'backup' => [
+                'dir' => '/var/backups/proxyfusion/config',
             ],
         ];
 
         if (!Config::save($config)) {
+            Logger::install('Setup wizard failed to write configuration file');
             Session::flashInput($_POST);
             Session::flash('error', 'Failed to write configuration file. Check permissions on config/.');
             redirect('/setup');
@@ -222,12 +227,23 @@ final class SetupController extends BaseController
                 'enabled' => 1,
             ]);
         } catch (Throwable $e) {
+            Logger::install('Setup wizard failed to initialize application database', [
+                'message' => $e->getMessage(),
+            ]);
             $config['auth']['password_hash'] = '';
             Config::save($config);
             Session::flashInput($_POST);
             Session::flash('error', 'Failed to initialize ProxyFusion application database: ' . $e->getMessage());
             redirect('/setup');
         }
+
+        Logger::install('Setup wizard completed', [
+            'app_url' => $appUrl,
+            'admin_username' => $data['admin_username'],
+            'instance_name' => $data['instance_name'],
+            'proxysql_host' => $data['proxysql_host'],
+            'proxysql_port' => (int) $data['proxysql_port'],
+        ]);
 
         Session::flash('success', 'ProxyFusion has been configured. Please sign in.');
         redirect('/login');
@@ -319,9 +335,9 @@ final class SetupController extends BaseController
                 'detail' => 'pdo_sqlite',
             ],
             [
-                'label' => 'OpenSSL extension loaded',
-                'ok' => extension_loaded('openssl'),
-                'detail' => 'openssl',
+                'label' => 'Log directory writable',
+                'ok' => is_dir('/var/log/proxyfusion') && is_writable('/var/log/proxyfusion'),
+                'detail' => '/var/log/proxyfusion',
             ],
             [
                 'label' => 'LDAP extension loaded (required for FreeIPA auth)',

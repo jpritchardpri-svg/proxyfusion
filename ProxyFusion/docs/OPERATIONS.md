@@ -34,7 +34,7 @@ Keep backups on encrypted storage with restricted access.
 
 ## Upgrades
 
-Run a backup before every upgrade. The script installer preserves `config/config.php`, `storage/proxyfusion.sqlite`, logs, and PHP session files.
+Run a backup before every upgrade. The script installer preserves `config/config.php`, `storage/proxyfusion.sqlite`, `/var/log/proxyfusion/`, and PHP session files.
 
 ```bash
 sudo /opt/proxyfusion/install/upgrade.sh --domain proxyfusion.internal --allow-cidr 10.20.30.0/24
@@ -81,12 +81,45 @@ After changing `proxyfusion.nginx.conf`, reload Nginx:
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
+## ProxySQL Configuration Backups
+
+Module-aware ProxySQL config snapshots are stored in SQLite and mirrored to `/var/backups/proxyfusion/config/`.
+
+Supported modules:
+
+- `mysql_users`
+- `mysql_servers` (includes `mysql_replication_hostgroups`)
+- `mysql_query_rules`
+- `global_variables` (non-`mysql-` variables)
+- `mysql_variables` (`mysql-` prefixed variables)
+- `scheduler`
+- `proxysql_servers`
+
+Pre-change backups are created automatically as `pre-change-YYYYMMDD-HHMMSS` before:
+
+- LOAD / SAVE / reload config actions
+- ProxySQL user, server, and hostgroup CRUD
+
+Restore flow is strict:
+
+1. Select backup
+2. Compare against current config tables
+3. Confirm restore
+4. Write backup data to config tables only
+5. Optional LOAD TO RUNTIME
+6. Health check
+7. Optional SAVE TO DISK
+
+Runtime tables are never written directly.
+
+Manage backups from the **Backups** page in the GUI or download/import JSON files for off-host retention.
+
 ## ProxySQL Safety
 
 - Keep ProxySQL Admin bound to localhost unless a dedicated management network is required.
 - Use strong non-default ProxySQL Admin credentials.
 - Confirm which instance is active before user or config changes.
-- Review audit events and `storage/logs/app.log` after destructive actions.
+- Review `/var/log/proxyfusion/change.log` and `/var/log/proxyfusion/error.log` after destructive actions.
 
 ## FreeIPA / LDAP Authentication
 

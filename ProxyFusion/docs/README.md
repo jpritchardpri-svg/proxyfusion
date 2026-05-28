@@ -38,7 +38,7 @@ sudo bash install/install.sh \
 Open `http://proxyfusion.internal/` from an allowed management network and complete the setup wizard. The wizard creates:
 
 - `config/config.php` for app settings, auth, and the encryption key
-- `storage/proxyfusion.sqlite` for ProxySQL instance definitions and audit events
+- `storage/proxyfusion.sqlite` for ProxySQL instance definitions
 - the first/default ProxySQL instance
 
 The initial install is HTTP-capable for internal first-run setup. If you place ProxyFusion behind internal TLS later, set `session.secure` to `true`, update `app.url`, and add trusted reverse proxy IPs under `security.trusted_proxies`.
@@ -57,7 +57,7 @@ Read `docs/OPERATIONS.md` before production rollout. Minimum production checks:
 - Confirm firewalld only permits configured management CIDRs.
 - Confirm SELinux labels allow `config/` and `storage/` writes.
 - Back up `config/config.php` and `storage/proxyfusion.sqlite`.
-- Review `storage/logs/app.log` and audit events after changes.
+- Review `/var/log/proxyfusion/change.log` and `/var/log/proxyfusion/error.log` after changes.
 
 ## RPM Build
 
@@ -71,9 +71,16 @@ After RPM install, review `/etc/nginx/conf.d/proxyfusion.conf` and restrict `ser
 
 ## Logs
 
-- Application log: `/opt/proxyfusion/storage/logs/app.log`
-- Nginx logs: standard Nginx access/error logs
-- Log rotation: `/etc/logrotate.d/proxyfusion`
+All ProxyFusion logs are written under `/var/log/proxyfusion/`:
+
+| File | Contents |
+|------|----------|
+| `error.log` | Application errors, warnings, and operational diagnostics |
+| `access.log` | Login, logout, and failed authentication attempts |
+| `change.log` | Production-changing operator actions |
+| `install.log` | Package install script and setup wizard events |
+
+Nginx continues to use its own access/error logs. Log rotation: `/etc/logrotate.d/proxyfusion`
 
 ## License
 
@@ -141,7 +148,7 @@ ProxyFusion/
 │   └── Database/        # PDO connection layer
 ├── config/              # Application configuration
 ├── public/              # Web root (index.php)
-├── storage/logs/        # Application logs
+├── storage/             # SQLite database and PHP sessions
 ├── assets/              # CSS and JavaScript
 ├── install/             # install.sh
 ├── systemd/             # systemd unit files
@@ -215,7 +222,7 @@ Update `app.url` in config and ensure `session.secure` is `true`.
 
 ## Logging
 
-Application logs: `/opt/proxyfusion/storage/logs/app.log`
+All ProxyFusion logs are written under `/var/log/proxyfusion/` (`error.log`, `access.log`, `change.log`, `install.log`).
 
 ## Troubleshooting
 

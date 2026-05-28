@@ -232,4 +232,55 @@
                 });
         });
     });
+
+    /**
+     * LDAP service bind test from settings.
+     */
+    var ldapTestButton = document.getElementById('ldap-test-button');
+    if (ldapTestButton) {
+        ldapTestButton.addEventListener('click', function () {
+            var result = document.getElementById('ldap-test-result');
+            var form = document.getElementById('auth-settings-form');
+            var url = ldapTestButton.getAttribute('data-url');
+
+            if (!result || !form || !url) {
+                return;
+            }
+
+            var payload = new FormData(form);
+
+            ldapTestButton.disabled = true;
+            result.hidden = false;
+            result.className = 'alert alert--info is-busy';
+            result.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Testing LDAP service bind...</span>';
+
+            fetch(url, {
+                method: 'POST',
+                body: payload,
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+                .then(function (response) {
+                    return response.json().catch(function () {
+                        return {
+                            ok: false,
+                            message: 'LDAP test failed and returned a non-JSON response.'
+                        };
+                    });
+                })
+                .then(function (data) {
+                    result.className = 'alert ' + (data.ok ? 'alert--success' : 'alert--error');
+                    result.textContent = data.message || (data.ok ? 'LDAP service bind succeeded.' : 'LDAP test failed.');
+                })
+                .catch(function () {
+                    result.className = 'alert alert--error';
+                    result.textContent = 'LDAP test request failed. Check application logs.';
+                })
+                .finally(function () {
+                    ldapTestButton.disabled = false;
+                });
+        });
+    }
 })();

@@ -18,10 +18,12 @@
         <?php $uri = $_SERVER['REQUEST_URI'] ?? '/'; ?>
         <a href="<?= url('/dashboard') ?>" class="nav-link<?= str_contains($uri, 'dashboard') || $uri === url('/') ? ' nav-link--active' : '' ?>">Dashboard</a>
         <a href="<?= url('/instances') ?>" class="nav-link<?= str_contains($uri, '/instances') ? ' nav-link--active' : '' ?>">Instances</a>
-        <a href="<?= url('/users') ?>" class="nav-link<?= str_contains($uri, '/users') ? ' nav-link--active' : '' ?>">Users</a>
+        <a href="<?= url('/users') ?>" class="nav-link<?= str_contains($uri, '/users') && !str_contains($uri, '/settings') ? ' nav-link--active' : '' ?>">Users</a>
         <a href="<?= url('/servers') ?>" class="nav-link<?= str_contains($uri, '/servers') ? ' nav-link--active' : '' ?>">Servers</a>
         <a href="<?= url('/hostgroups') ?>" class="nav-link<?= str_contains($uri, '/hostgroups') ? ' nav-link--active' : '' ?>">Hostgroups</a>
         <a href="<?= url('/config') ?>" class="nav-link<?= str_contains($uri, '/config') ? ' nav-link--active' : '' ?>">Config</a>
+        <a href="<?= url('/backups') ?>" class="nav-link<?= str_contains($uri, '/backups') ? ' nav-link--active' : '' ?>">Backups</a>
+        <a href="<?= url('/settings') ?>" class="nav-link<?= str_contains($uri, '/settings') ? ' nav-link--active' : '' ?>">Settings</a>
     </nav>
     <div class="topbar__user">
         <?php if (!empty($currentInstance) && is_array($currentInstance)): ?>

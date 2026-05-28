@@ -2,11 +2,7 @@
 /storage/*.sqlite
 /storage/*.sqlite-*
 /storage/sessions/*
-/storage/logs/*.log
-/storage/logs/app.log
-!/storage/logs/.gitkeep
 !/storage/sessions/.gitkeep
-
 # IDE
 .idea/
 .vscode/

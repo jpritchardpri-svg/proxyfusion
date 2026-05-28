@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Helpers\AuditLogger;
+use App\Helpers\BackupModule;
 use App\Helpers\InstanceContext;
 use App\Helpers\Logger;
+use App\Helpers\PreChangeBackup;
 use App\Helpers\Session;
 use App\Helpers\Validator;
 use App\Models\HostgroupModel;
@@ -62,6 +64,10 @@ final class HostgroupController extends BaseController
         $data = $this->validateMappingForm(isCreate: true);
 
         try {
+            PreChangeBackup::create(
+                BackupModule::modulesForMutation('hostgroups'),
+                'Before replication hostgroup create'
+            );
             $this->hostgroups->create($data);
             $instance = InstanceContext::current();
             AuditLogger::record('proxysql_hostgroup.created', (int) $instance['id'], [
@@ -116,6 +122,10 @@ final class HostgroupController extends BaseController
         $data = $this->validateMappingForm(isCreate: false);
 
         try {
+            PreChangeBackup::create(
+                BackupModule::modulesForMutation('hostgroups'),
+                'Before replication hostgroup update: ' . $writerHostgroup
+            );
             $this->hostgroups->update($writerHostgroup, $data);
             $instance = InstanceContext::current();
             AuditLogger::record('proxysql_hostgroup.updated', (int) $instance['id'], [
@@ -144,6 +154,10 @@ final class HostgroupController extends BaseController
         $writerHostgroup = $this->writerHostgroupFromRequest();
 
         try {
+            PreChangeBackup::create(
+                BackupModule::modulesForMutation('hostgroups'),
+                'Before replication hostgroup delete: ' . $writerHostgroup
+            );
             $this->hostgroups->delete($writerHostgroup);
             $instance = InstanceContext::current();
             AuditLogger::record('proxysql_hostgroup.deleted', (int) $instance['id'], [

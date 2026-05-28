@@ -26,7 +26,6 @@ rsync -a \
     --exclude='config/config.php' \
     --exclude='storage/*.sqlite' \
     --exclude='storage/*.sqlite-*' \
-    --exclude='storage/logs/*.log' \
     --exclude='storage/sessions/*' \
     "${SCRIPT_DIR}/" "${STAGING}/"
 tar -czf "${TARBALL}" -C "${BUILD_DIR}/SOURCES" "${NAME}-${VERSION}"

@@ -8,6 +8,7 @@ use App\Helpers\Config;
 use App\Helpers\LdapAuth;
 use App\Helpers\Logger;
 use App\Helpers\Session;
+use App\Models\AppUserModel;
 
 /**
  * Application authentication (local and LDAP/FreeIPA).
@@ -17,7 +18,7 @@ final class AuthModel
     public function attempt(string $username, string $password): bool
     {
         if ($this->isRateLimited()) {
-            Logger::warning('Rate-limited login attempt', ['username' => $username]);
+            Logger::access('Rate-limited login attempt', ['username' => $username]);
             return false;
         }
 
@@ -29,7 +30,7 @@ final class AuthModel
             }
 
             if ($driver === 'ldap') {
-                Logger::warning('Failed LDAP login attempt', ['username' => $username]);
+                Logger::access('Failed LDAP login attempt', ['username' => $username]);
                 $this->recordFailedAttempt();
                 return false;
             }
@@ -52,7 +53,7 @@ final class AuthModel
         Session::start();
 
         if (is_string($user)) {
-            Logger::info('User logged out', ['username' => $user]);
+            Logger::access('User logged out', ['username' => $user]);
         }
     }
 
@@ -89,6 +90,28 @@ final class AuthModel
 
     private function attemptLocal(string $username, string $password): bool
     {
+        $appUser = (new AppUserModel())->findByUsername($username);
+        if ($appUser !== null) {
+            if ((int) ($appUser['enabled'] ?? 0) !== 1) {
+                Logger::access('Disabled local operator login attempt', ['username' => $username]);
+                $this->recordFailedAttempt();
+
+                return false;
+            }
+
+            $hash = $appUser['password_hash'] ?? '';
+            if (!is_string($hash) || $hash === '' || !password_verify($password, $hash)) {
+                Logger::access('Failed login attempt', ['username' => $username]);
+                $this->recordFailedAttempt();
+
+                return false;
+            }
+
+            $this->establishSession($username, 'local');
+
+            return true;
+        }
+
         $configUser = Config::get('auth.username');
         $hash = Config::get('auth.password_hash');
 
@@ -97,13 +120,13 @@ final class AuthModel
         }
 
         if (!hash_equals($configUser, $username)) {
-            Logger::warning('Failed login attempt', ['username' => $username]);
+            Logger::access('Failed login attempt', ['username' => $username]);
             $this->recordFailedAttempt();
             return false;
         }
 
         if (!password_verify($password, $hash)) {
-            Logger::warning('Failed login attempt', ['username' => $username]);
+            Logger::access('Failed login attempt', ['username' => $username]);
             $this->recordFailedAttempt();
             return false;
         }
@@ -146,7 +169,7 @@ final class AuthModel
         Session::set('auth_user', $username);
         Session::set('auth_method', $method);
         Session::set('auth_groups', $groups);
-        Logger::info('User logged in', [
+        Logger::access('User logged in', [
             'username' => $username,
             'method' => $method,
             'groups' => $groups,

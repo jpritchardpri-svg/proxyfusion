@@ -28,8 +28,15 @@ final class Config
     public static function isInstalled(): bool
     {
         $hash = self::get('auth.password_hash');
+        if (is_string($hash) && $hash !== '') {
+            return true;
+        }
 
-        return is_string($hash) && $hash !== '';
+        try {
+            return \App\Models\AppUserModel::hasEnabledUsers();
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**

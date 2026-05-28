@@ -47,8 +47,8 @@ mkdir -p %{buildroot}%{install_root}
 cp -a app assets composer.json config docs install public rpm scripts storage systemd LICENSE \
     %{buildroot}%{install_root}/
 
-mkdir -p %{buildroot}%{install_root}/storage/logs
-touch %{buildroot}%{install_root}/storage/logs/.gitkeep
+mkdir -p %{buildroot}%{install_root}/storage/sessions
+touch %{buildroot}%{install_root}/storage/sessions/.gitkeep
 
 install -d %{buildroot}/etc/nginx/conf.d
 install -m 0644 rpm/proxyfusion.nginx.conf %{buildroot}/etc/nginx/conf.d/proxyfusion.conf
@@ -72,15 +72,20 @@ getent passwd %{app_user} >/dev/null || \
     useradd -r -d %{install_root} -s /sbin/nologin -g %{app_user} %{app_user}
 
 %post
-mkdir -p %{install_root}/storage/logs %{install_root}/storage/sessions %{install_root}/config
+mkdir -p %{install_root}/storage/sessions %{install_root}/config
 mkdir -p /var/log/proxyfusion
-touch /var/log/proxyfusion/error.log
+mkdir -p /var/backups/proxyfusion/config
+for log_name in error access change install; do
+    touch /var/log/proxyfusion/${log_name}.log
+done
 chown -R %{app_user}:%{web_user} %{install_root}/storage
 chown -R %{app_user}:%{app_user} %{install_root}/config
 chown -R %{app_user}:%{web_user} /var/log/proxyfusion
-chmod 0750 %{install_root}/storage %{install_root}/storage/logs %{install_root}/storage/sessions
+chown -R %{app_user}:%{web_user} /var/backups/proxyfusion/config
+chmod 0750 %{install_root}/storage %{install_root}/storage/sessions
 chmod 0750 /var/log/proxyfusion
-chmod 0640 /var/log/proxyfusion/error.log
+chmod 0750 /var/backups/proxyfusion/config
+chmod 0640 /var/log/proxyfusion/*.log
 chown root:%{web_user} %{install_root}
 chmod 0750 %{install_root}
 chown -R root:%{web_user} %{install_root}/app %{install_root}/assets %{install_root}/public

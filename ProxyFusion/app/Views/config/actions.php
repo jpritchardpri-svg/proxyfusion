@@ -118,5 +118,6 @@ $groupedActions = [
 <div class="alert alert--warning">
     <strong>Important:</strong> LOAD merges memory into runtime. SAVE persists memory to disk.
     Reload-from-disk runs FROM DISK then TO RUNTIME and may overwrite unsaved in-memory changes.
-    Application logs are written to the configured path (default <code>/opt/proxyfusion/storage/logs/app.log</code>).
+    A pre-change backup is created automatically before each action.
+    Manage snapshots on the <a href="<?= url('/backups') ?>">Backups</a> page.
 </div>

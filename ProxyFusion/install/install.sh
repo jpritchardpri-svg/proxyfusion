@@ -7,6 +7,7 @@ set -euo pipefail
 DOMAIN="proxyfusion.local"
 INSTALL_ROOT="/opt/proxyfusion"
 LOG_DIR="/var/log/proxyfusion"
+BACKUP_DIR="/var/backups/proxyfusion/config"
 NGINX_CONF="/etc/nginx/conf.d/proxyfusion.conf"
 PHP_FPM_SOCK="/run/php-fpm/proxyfusion.sock"
 WEB_USER="nginx"
@@ -16,7 +17,11 @@ LISTEN_PORT="80"
 ALLOW_CIDRS=("10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16")
 
 log() {
-    echo "[ProxyFusion] $*"
+    local message="[ProxyFusion] $*"
+    echo "${message}"
+    if [[ -d "${LOG_DIR}" ]]; then
+        printf '[%s] INFO: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${message}" >> "${LOG_DIR}/install.log" 2>/dev/null || true
+    fi
 }
 
 usage() {
@@ -119,6 +124,24 @@ create_user() {
     fi
 }
 
+init_log_dir() {
+    mkdir -p "${LOG_DIR}"
+    for log_name in error access change install; do
+        touch "${LOG_DIR}/${log_name}.log"
+    done
+    chown -R "${APP_USER}:${WEB_USER}" "${LOG_DIR}"
+    chmod 0750 "${LOG_DIR}"
+    chmod 0640 "${LOG_DIR}"/*.log
+    log "Log directory initialized at ${LOG_DIR}"
+}
+
+init_backup_dir() {
+    mkdir -p "${BACKUP_DIR}"
+    chown -R "${APP_USER}:${WEB_USER}" "${BACKUP_DIR}"
+    chmod 0750 "${BACKUP_DIR}"
+    log "Backup directory initialized at ${BACKUP_DIR}"
+}
+
 deploy_application() {
     log "Deploying application to ${INSTALL_ROOT}..."
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -129,14 +152,11 @@ deploy_application() {
         --exclude='config/config.php' \
         --exclude='storage/*.sqlite' \
         --exclude='storage/*.sqlite-*' \
-        --exclude='storage/logs/*.log' \
         --exclude='storage/sessions/*' \
         "${SCRIPT_DIR}/" "${INSTALL_ROOT}/"
 
-    mkdir -p "${INSTALL_ROOT}/storage/logs" "${INSTALL_ROOT}/storage/sessions" "${INSTALL_ROOT}/config"
-    touch "${INSTALL_ROOT}/storage/logs/.gitkeep" "${INSTALL_ROOT}/storage/sessions/.gitkeep"
-    mkdir -p "${LOG_DIR}"
-    touch "${LOG_DIR}/error.log"
+    mkdir -p "${INSTALL_ROOT}/storage/sessions" "${INSTALL_ROOT}/config"
+    touch "${INSTALL_ROOT}/storage/sessions/.gitkeep"
 
     if [[ ! -f "${INSTALL_ROOT}/config/config.php" ]]; then
         cp "${INSTALL_ROOT}/config/config.php.example" "${INSTALL_ROOT}/config/config.php"
@@ -159,12 +179,15 @@ apply_runtime_permissions() {
     chmod 0640 "${INSTALL_ROOT}/config/config.php" 2>/dev/null || true
 
     chown -R "${APP_USER}:${WEB_USER}" "${INSTALL_ROOT}/storage"
-    chmod 0750 "${INSTALL_ROOT}/storage" "${INSTALL_ROOT}/storage/logs" "${INSTALL_ROOT}/storage/sessions"
+    chmod 0750 "${INSTALL_ROOT}/storage" "${INSTALL_ROOT}/storage/sessions"
     chmod 0640 "${INSTALL_ROOT}"/storage/*.sqlite 2>/dev/null || true
 
     chown -R "${APP_USER}:${WEB_USER}" "${LOG_DIR}"
     chmod 0750 "${LOG_DIR}"
-    chmod 0640 "${LOG_DIR}/error.log"
+    chmod 0640 "${LOG_DIR}"/*.log
+
+    chown -R "${APP_USER}:${WEB_USER}" "${BACKUP_DIR}"
+    chmod 0750 "${BACKUP_DIR}"
 
     chown -R root:"${WEB_USER}" "${INSTALL_ROOT}/install" "${INSTALL_ROOT}/scripts"
     chmod 0750 "${INSTALL_ROOT}/install" "${INSTALL_ROOT}/scripts"
@@ -201,7 +224,7 @@ pm.max_children = 10
 pm.start_servers = 2
 pm.min_spare_servers = 1
 pm.max_spare_servers = 3
-php_admin_value[open_basedir] = ${INSTALL_ROOT}/app:${INSTALL_ROOT}/config:${INSTALL_ROOT}/public:${INSTALL_ROOT}/assets:${INSTALL_ROOT}/storage:${LOG_DIR}:/etc/ipa:/etc/pki/ipa:/tmp
+php_admin_value[open_basedir] = ${INSTALL_ROOT}/app:${INSTALL_ROOT}/config:${INSTALL_ROOT}/public:${INSTALL_ROOT}/assets:${INSTALL_ROOT}/storage:${LOG_DIR}:${BACKUP_DIR}:/etc/ipa:/etc/pki/ipa:/tmp
 php_admin_flag[expose_php] = off
 php_admin_flag[display_errors] = off
 php_admin_value[session.use_strict_mode] = 1
@@ -329,8 +352,8 @@ ProxyFusion installation complete.
 
   URL:      http://${DOMAIN}:${LISTEN_PORT}/
   App root: ${INSTALL_ROOT}
-  Logs:     ${INSTALL_ROOT}/storage/logs/app.log
-  ErrorLog: ${LOG_DIR}/error.log
+  Logs:     ${LOG_DIR}/
+  Backups:  ${BACKUP_DIR}/
   SQLite:   ${INSTALL_ROOT}/storage/proxyfusion.sqlite
   PHP-FPM:  unix:${PHP_FPM_SOCK}
   Allowed:  ${ALLOW_CIDRS[*]}
@@ -346,8 +369,10 @@ EOF
 main() {
     parse_args "$@"
     require_root
-    install_packages
     create_user
+    init_log_dir
+    init_backup_dir
+    install_packages
     deploy_application
     apply_runtime_permissions
     configure_php_fpm

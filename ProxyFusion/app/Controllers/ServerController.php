@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Helpers\AuditLogger;
+use App\Helpers\BackupModule;
 use App\Helpers\InstanceContext;
 use App\Helpers\Logger;
+use App\Helpers\PreChangeBackup;
 use App\Helpers\Session;
 use App\Helpers\Validator;
 use App\Models\ServerModel;
@@ -63,6 +65,10 @@ final class ServerController extends BaseController
         $data = $this->validateServerForm(isCreate: true);
 
         try {
+            PreChangeBackup::create(
+                BackupModule::modulesForMutation('servers'),
+                'Before ProxySQL server create'
+            );
             $this->servers->create($data);
             $instance = InstanceContext::current();
             AuditLogger::record('proxysql_server.created', (int) $instance['id'], [
@@ -119,6 +125,10 @@ final class ServerController extends BaseController
         $data = $this->validateServerForm(isCreate: false);
 
         try {
+            PreChangeBackup::create(
+                BackupModule::modulesForMutation('servers'),
+                'Before ProxySQL server update'
+            );
             $this->servers->update(
                 $original['hostgroup_id'],
                 $original['hostname'],
@@ -153,6 +163,15 @@ final class ServerController extends BaseController
         $key = $this->serverKeyFromRequest();
 
         try {
+            PreChangeBackup::create(
+                BackupModule::modulesForMutation('servers'),
+                sprintf(
+                    'Before ProxySQL server delete: %s:%d (hostgroup %d)',
+                    $key['hostname'],
+                    $key['port'],
+                    $key['hostgroup_id']
+                )
+            );
             $this->servers->delete($key['hostgroup_id'], $key['hostname'], $key['port']);
             $instance = InstanceContext::current();
             AuditLogger::record('proxysql_server.deleted', (int) $instance['id'], $key);

@@ -6,8 +6,10 @@ namespace App\Models;
 
 use App\Database\Database;
 use App\Helpers\AuditLogger;
+use App\Helpers\BackupModule;
 use App\Helpers\InstanceContext;
 use App\Helpers\Logger;
+use App\Helpers\PreChangeBackup;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
@@ -136,6 +138,10 @@ final class ConfigActionModel
         }
 
         $command = self::ALLOWED_ACTIONS[$actionKey];
+        PreChangeBackup::create(
+            BackupModule::modulesForConfigAction($actionKey),
+            'Before config action: ' . $actionKey
+        );
         $this->runCommand($actionKey, $command);
 
         return [
@@ -155,6 +161,11 @@ final class ConfigActionModel
         $instance = InstanceContext::current();
 
         try {
+            PreChangeBackup::create(
+                BackupModule::modulesForConfigAction($actionKey),
+                'Before config reload: ' . $actionKey
+            );
+
             foreach ($commands as $command) {
                 $this->runCommand($actionKey, $command);
             }
