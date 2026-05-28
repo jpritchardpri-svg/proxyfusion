@@ -16,7 +16,8 @@
 
 <section class="section">
     <h2>Create Backup</h2>
-    <form method="post" action="<?= url('/backups/create') ?>" class="form-card">
+    <form method="post" action="<?= url('/backups/create') ?>" class="form-card"
+          data-busy-on-submit data-busy-label="Creating backup…">
         <?= $csrfField ?>
         <?= $currentInstanceField ?? '' ?>
         <div class="module-grid">
@@ -38,7 +39,8 @@
 
 <section class="section">
     <h2>Upload Backup File</h2>
-    <form method="post" action="<?= url('/backups/upload') ?>" enctype="multipart/form-data" class="form-card">
+    <form method="post" action="<?= url('/backups/upload') ?>" enctype="multipart/form-data" class="form-card"
+          data-busy-on-submit data-busy-label="Importing backup…">
         <?= $csrfField ?>
         <?= $currentInstanceField ?? '' ?>
         <label class="form-field">

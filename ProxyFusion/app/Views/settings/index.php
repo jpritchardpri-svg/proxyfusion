@@ -90,7 +90,8 @@ $allowedGroups = $old['allowed_groups'] ?? implode("\n", is_array($ldap['allowed
                 </ul>
             </div>
 
-            <form method="post" action="<?= url('/settings/authentication') ?>" class="form form--grid" id="auth-settings-form">
+            <form method="post" action="<?= url('/settings/authentication') ?>" class="form form--grid" id="auth-settings-form"
+                  data-busy-on-submit data-busy-label="Saving settings…">
                 <?= $csrfField ?>
 
                 <div class="form-group form-actions--full">

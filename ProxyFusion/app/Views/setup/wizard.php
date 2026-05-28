@@ -19,7 +19,8 @@
         </div>
     <?php endif; ?>
 
-    <form method="post" action="<?= url('/setup') ?>" class="form form--grid">
+    <form method="post" action="<?= url('/setup') ?>" class="form form--grid"
+          data-busy-on-submit data-busy-label="Completing setup…">
         <?= $csrfField ?>
 
         <fieldset class="form-section">

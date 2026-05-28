@@ -565,6 +565,33 @@ a:hover { color: var(--accent-hover); text-decoration: underline; }
 .btn--danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border-color: rgba(239, 68, 68, 0.3); }
 .btn--danger:hover { background: rgba(239, 68, 68, 0.25); text-decoration: none; }
 
+.btn:disabled,
+.btn[disabled] {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.btn.is-busy {
+    gap: 0.5rem;
+}
+
+.form-hint {
+    margin: 0.45rem 0 0;
+    font-size: 0.85rem;
+}
+
+.form-hint--muted { color: var(--text-muted); }
+.form-hint--success { color: var(--success); }
+.form-hint--warning { color: var(--warning); }
+
+.confirm-input--valid {
+    border-color: rgba(34, 197, 94, 0.65);
+}
+
+.confirm-input--invalid {
+    border-color: rgba(239, 68, 68, 0.65);
+}
+
 .btn--sm { padding: 0.3rem 0.65rem; font-size: 0.8rem; }
 .btn--block { width: 100%; }
 

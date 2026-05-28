@@ -16,7 +16,8 @@
         </p>
     </div>
     <?php if (!empty($currentInstance) && is_array($currentInstance)): ?>
-        <form method="post" action="<?= url('/instances/test') ?>">
+        <form method="post" action="<?= url('/instances/test') ?>"
+              data-busy-on-submit data-busy-label="Testing connection…">
             <?= $csrfField ?? '' ?>
             <?= $currentInstanceField ?? '' ?>
             <button type="submit" class="btn btn--secondary">Test Connection</button>

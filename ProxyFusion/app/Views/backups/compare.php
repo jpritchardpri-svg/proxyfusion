@@ -67,7 +67,12 @@ if (!array_key_exists($selectedMode, $restoreModes)) {
 <section class="section">
     <h2>Confirm Restore</h2>
     <form method="post" action="<?= url('/backups/restore') ?>" class="form-card"
-          data-confirm="Restore backup <?= e((string) $backup['backup_id']) ?> using <?= e($restoreModes[$selectedMode]) ?>?">
+          data-confirm="Restore backup <?= e((string) $backup['backup_id']) ?> using the selected mode?"
+          data-confirm-text="RESTORE"
+          data-confirm-input="confirm_restore"
+          data-restore-allowed="<?= !empty($comparison['has_changes']) ? '1' : '0' ?>"
+          data-busy-on-submit
+          data-busy-label="Restoring backup…">
         <?= $csrfField ?>
         <?= $currentInstanceField ?? '' ?>
         <input type="hidden" name="backup_id" value="<?= e((string) $backup['backup_id']) ?>">
@@ -83,10 +88,12 @@ if (!array_key_exists($selectedMode, $restoreModes)) {
 
         <label class="form-field">
             <span>Type <code>RESTORE</code> to confirm</span>
-            <input type="text" name="confirm_restore" autocomplete="off" required placeholder="RESTORE">
+            <input type="text" name="confirm_restore" autocomplete="off" required placeholder="RESTORE"
+                   <?= empty($comparison['has_changes']) ? 'disabled' : '' ?>>
+            <p class="form-hint" data-confirm-hint aria-live="polite"></p>
         </label>
 
-        <button type="submit" class="btn btn--danger" <?= empty($comparison['has_changes']) ? 'disabled' : '' ?>>
+        <button type="submit" class="btn btn--danger" disabled>
             Restore Selected Backup
         </button>
     </form>

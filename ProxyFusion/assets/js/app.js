@@ -5,14 +5,134 @@
     'use strict';
 
     /**
+     * Show or hide an inline spinner on a button.
+     *
+     * @param {HTMLButtonElement|null} button
+     * @param {boolean} busy
+     * @param {string} busyLabel
+     */
+    function setButtonBusy(button, busy, busyLabel) {
+        if (!button) {
+            return;
+        }
+
+        if (busy) {
+            if (!button.dataset.originalHtml) {
+                button.dataset.originalHtml = button.innerHTML;
+            }
+            button.disabled = true;
+            button.classList.add('is-busy');
+            button.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>' +
+                (busyLabel || 'Working…') + '</span>';
+            return;
+        }
+
+        button.classList.remove('is-busy');
+        if (button.dataset.originalHtml) {
+            button.innerHTML = button.dataset.originalHtml;
+            delete button.dataset.originalHtml;
+        }
+    }
+
+    /**
+     * Disable all controls in a form while a submission is in flight.
+     *
+     * @param {HTMLFormElement} form
+     */
+    function lockFormControls(form) {
+        form.querySelectorAll('button, input, select, textarea').forEach(function (control) {
+            control.disabled = true;
+        });
+    }
+
+    /**
      * Confirmation dialog for destructive POST actions.
      */
-    document.querySelectorAll('form[data-confirm]:not([data-config-action])').forEach(function (form) {
+    document.querySelectorAll('form[data-confirm]:not([data-config-action]):not([data-busy-on-submit])').forEach(function (form) {
         form.addEventListener('submit', function (event) {
             var message = form.getAttribute('data-confirm');
             if (message && !window.confirm(message)) {
                 event.preventDefault();
             }
+        });
+    });
+
+    /**
+     * Typed confirmation gates destructive actions (e.g. RESTORE).
+     */
+    document.querySelectorAll('form[data-confirm-text]').forEach(function (form) {
+        var requiredText = form.getAttribute('data-confirm-text') || '';
+        var inputName = form.getAttribute('data-confirm-input') || 'confirm_restore';
+        var input = form.querySelector('[name="' + inputName + '"]');
+        var button = form.querySelector('button[type="submit"]');
+        var hint = form.querySelector('[data-confirm-hint]');
+        var restoreAllowed = form.getAttribute('data-restore-allowed') === '1';
+
+        if (!input || !button) {
+            return;
+        }
+
+        function updateConfirmState() {
+            var value = input.value.trim();
+            var matches = value === requiredText;
+            var canSubmit = restoreAllowed && matches;
+
+            button.disabled = !canSubmit;
+            input.classList.toggle('confirm-input--valid', restoreAllowed && matches);
+            input.classList.toggle('confirm-input--invalid', restoreAllowed && value.length > 0 && !matches);
+
+            if (!hint) {
+                return;
+            }
+
+            if (!restoreAllowed) {
+                hint.textContent = 'Current configuration already matches this backup. Restore is not available.';
+                hint.className = 'form-hint form-hint--muted';
+                return;
+            }
+
+            if (matches) {
+                hint.textContent = 'Confirmed. You can restore this backup.';
+                hint.className = 'form-hint form-hint--success';
+                return;
+            }
+
+            if (value.length > 0) {
+                hint.textContent = 'Type RESTORE exactly (all caps) to enable the restore button.';
+                hint.className = 'form-hint form-hint--warning';
+                return;
+            }
+
+            hint.textContent = 'Type RESTORE to enable the restore button.';
+            hint.className = 'form-hint form-hint--muted';
+        }
+
+        input.addEventListener('input', updateConfirmState);
+        updateConfirmState();
+    });
+
+    /**
+     * Full-page POST actions that may take several seconds.
+     */
+    document.querySelectorAll('form[data-busy-on-submit]').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            if (event.defaultPrevented) {
+                return;
+            }
+
+            var message = form.getAttribute('data-confirm');
+            if (message && !window.confirm(message)) {
+                event.preventDefault();
+                return;
+            }
+
+            var button = form.querySelector('button[type="submit"]');
+            var busyLabel = form.getAttribute('data-busy-label') ||
+                (button ? button.textContent.trim() : '') ||
+                'Working…';
+
+            setButtonBusy(button, true, busyLabel);
+            lockFormControls(form);
         });
     });
 
@@ -123,6 +243,7 @@
             });
 
             setupTestButton.disabled = true;
+            setButtonBusy(setupTestButton, true, 'Testing connection…');
             result.className = 'setup-test-result form-actions--full alert alert--info';
             result.textContent = 'Testing ProxySQL Admin connection...';
 
@@ -171,6 +292,7 @@
                     result.textContent = 'Connection test request failed. Check Nginx/PHP-FPM logs.';
                 })
                 .finally(function () {
+                    setButtonBusy(setupTestButton, false);
                     setupTestButton.disabled = false;
                 });
         });
@@ -199,6 +321,7 @@
             payload.append('ajax', '1');
 
             button.disabled = true;
+            setButtonBusy(button, true, 'Executing…');
             result.hidden = false;
             result.className = 'config-action-result alert alert--info is-busy';
             result.innerHTML = '<span class="spinner" aria-hidden="true"></span><span class="config-action-result__text">Executing configuration action...</span>';
@@ -228,6 +351,7 @@
                     result.textContent = 'Configuration action request failed. Check application logs.';
                 })
                 .finally(function () {
+                    setButtonBusy(button, false);
                     button.disabled = false;
                 });
         });
@@ -259,6 +383,7 @@
             }, (timeoutSeconds + 5) * 1000);
 
             ldapTestButton.disabled = true;
+            setButtonBusy(ldapTestButton, true, 'Testing LDAP bind…');
             result.hidden = false;
             result.className = 'alert alert--info is-busy';
             result.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Testing LDAP service bind (timeout ' + timeoutSeconds + 's)...</span>';
@@ -312,6 +437,7 @@
                 })
                 .finally(function () {
                     window.clearTimeout(abortTimer);
+                    setButtonBusy(ldapTestButton, false);
                     ldapTestButton.disabled = false;
                 });
         });
