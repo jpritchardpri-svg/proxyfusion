@@ -453,27 +453,36 @@ final class ConfigBackupModel
             'json_payload' => $payload,
         ];
 
-        $stmt = AppDatabase::connection()->prepare(
-            'INSERT INTO config_backups (
-                backup_id, instance_id, created_at, created_by, proxysql_version, backup_type, notes, checksum, modules, json_payload
-             ) VALUES (
-                :backup_id, :instance_id, :created_at, :created_by, :proxysql_version, :backup_type, :notes, :checksum, :modules, :json_payload
-             )'
-        );
-        $stmt->execute([
-            'backup_id' => $record['backup_id'],
-            'instance_id' => $record['instance_id'],
-            'created_at' => $record['created_at'],
-            'created_by' => $record['created_by'],
-            'proxysql_version' => $record['proxysql_version'],
-            'backup_type' => $record['backup_type'],
-            'notes' => $record['notes'],
-            'checksum' => $record['checksum'],
-            'modules' => json_encode($modules, JSON_UNESCAPED_SLASHES),
-            'json_payload' => json_encode($payload, JSON_UNESCAPED_SLASHES) ?: '{}',
-        ]);
+        $db = AppDatabase::connection();
+        $db->beginTransaction();
 
-        $this->writeDownloadFile($instanceId, $backupId, $this->buildDownloadEnvelope($record));
+        try {
+            $stmt = $db->prepare(
+                'INSERT INTO config_backups (
+                    backup_id, instance_id, created_at, created_by, proxysql_version, backup_type, notes, checksum, modules, json_payload
+                 ) VALUES (
+                    :backup_id, :instance_id, :created_at, :created_by, :proxysql_version, :backup_type, :notes, :checksum, :modules, :json_payload
+                 )'
+            );
+            $stmt->execute([
+                'backup_id' => $record['backup_id'],
+                'instance_id' => $record['instance_id'],
+                'created_at' => $record['created_at'],
+                'created_by' => $record['created_by'],
+                'proxysql_version' => $record['proxysql_version'],
+                'backup_type' => $record['backup_type'],
+                'notes' => $record['notes'],
+                'checksum' => $record['checksum'],
+                'modules' => json_encode($modules, JSON_UNESCAPED_SLASHES),
+                'json_payload' => json_encode($payload, JSON_UNESCAPED_SLASHES) ?: '{}',
+            ]);
+
+            $this->writeDownloadFile($instanceId, $backupId, $this->buildDownloadEnvelope($record));
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
 
         AuditLogger::record('proxysql_config_backup.created', $instanceId, [
             'backup_id' => $backupId,
@@ -513,12 +522,14 @@ final class ConfigBackupModel
 
     private function writeDownloadFile(int $instanceId, string $backupId, array $envelope): void
     {
-        $path = $this->downloadPath($instanceId, $backupId);
-        $dir = dirname($path);
-        if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
-            throw new RuntimeException('Unable to create backup download directory.');
+        $root = $this->backupRoot();
+        if (!is_dir($root)) {
+            throw new RuntimeException(
+                'Backup directory is not available at ' . $root . '. Create it and reload PHP-FPM (see install/proxyfusion-perms.service).'
+            );
         }
 
+        $path = $this->downloadPath($instanceId, $backupId);
         $encoded = json_encode($envelope, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($encoded === false || file_put_contents($path, $encoded . "\n", LOCK_EX) === false) {
             throw new RuntimeException('Unable to write backup download file.');
@@ -529,9 +540,9 @@ final class ConfigBackupModel
 
     private function downloadPath(int $instanceId, string $backupId): string
     {
-        $root = $this->backupRoot();
+        $safeBackupId = preg_replace('/[^A-Za-z0-9._-]/', '_', $backupId) ?? 'backup';
 
-        return sprintf('%s/instance-%d/%s.json', $root, $instanceId, $backupId);
+        return sprintf('%s/instance-%d-%s.json', $this->backupRoot(), $instanceId, $safeBackupId);
     }
 
     private function backupRoot(): string

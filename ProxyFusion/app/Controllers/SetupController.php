@@ -340,6 +340,16 @@ final class SetupController extends BaseController
                 'detail' => '/var/log/proxyfusion',
             ],
             [
+                'label' => 'Backup directory writable',
+                'ok' => is_dir('/var/backups/proxyfusion/config') && is_writable('/var/backups/proxyfusion/config'),
+                'detail' => '/var/backups/proxyfusion/config',
+            ],
+            [
+                'label' => 'OpenSSL extension loaded',
+                'ok' => extension_loaded('openssl'),
+                'detail' => 'openssl',
+            ],
+            [
                 'label' => 'LDAP extension loaded (required for FreeIPA auth)',
                 'ok' => extension_loaded('ldap'),
                 'detail' => 'ldap',

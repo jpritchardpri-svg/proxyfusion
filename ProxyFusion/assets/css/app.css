@@ -693,6 +693,15 @@ a:hover { color: var(--accent-hover); text-decoration: underline; }
     gap: 0.5rem;
 }
 
+.help-list {
+    margin: 0.75rem 0 0;
+    padding-left: 1.25rem;
+}
+
+.help-list li {
+    margin-bottom: 0.45rem;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
     .topbar {

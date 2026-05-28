@@ -215,6 +215,10 @@ final class SettingsController extends BaseController
     {
         $this->requireAuth();
         $this->verifyCsrf();
+        Session::writeClose();
+
+        $timeout = max(1, min(15, (int) ($_POST['timeout'] ?? 5)));
+        set_time_limit($timeout + 5);
 
         $overrides = [
             'host' => $_POST['host'] ?? '',
@@ -226,7 +230,7 @@ final class SettingsController extends BaseController
             'bind_password' => $_POST['bind_password'] ?? '',
             'require_valid_cert' => $_POST['require_valid_cert'] ?? null,
             'ca_cert' => $_POST['ca_cert'] ?? '',
-            'timeout' => $_POST['timeout'] ?? 5,
+            'timeout' => $timeout,
         ];
 
         $result = (new LdapAuth())->testServiceBind($overrides);

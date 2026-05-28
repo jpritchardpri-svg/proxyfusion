@@ -248,16 +248,26 @@
             }
 
             var payload = new FormData(form);
+            var timeoutField = form.querySelector('#timeout');
+            var timeoutSeconds = parseInt(timeoutField && timeoutField.value ? timeoutField.value : '5', 10);
+            if (!Number.isFinite(timeoutSeconds) || timeoutSeconds < 1) {
+                timeoutSeconds = 5;
+            }
+            var controller = new AbortController();
+            var abortTimer = window.setTimeout(function () {
+                controller.abort();
+            }, (timeoutSeconds + 5) * 1000);
 
             ldapTestButton.disabled = true;
             result.hidden = false;
             result.className = 'alert alert--info is-busy';
-            result.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Testing LDAP service bind...</span>';
+            result.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Testing LDAP service bind (timeout ' + timeoutSeconds + 's)...</span>';
 
             fetch(url, {
                 method: 'POST',
                 body: payload,
                 credentials: 'same-origin',
+                signal: controller.signal,
                 headers: {
                     'Accept': 'application/json'
                 }
@@ -266,19 +276,42 @@
                     return response.json().catch(function () {
                         return {
                             ok: false,
-                            message: 'LDAP test failed and returned a non-JSON response.'
+                            message: 'LDAP test failed and returned a non-JSON response.',
+                            hint: 'The request may have timed out at the web server. Check /var/log/proxyfusion/error.log and confirm LDAP host, port, and CA certificate settings.'
                         };
                     });
                 })
                 .then(function (data) {
                     result.className = 'alert ' + (data.ok ? 'alert--success' : 'alert--error');
-                    result.textContent = data.message || (data.ok ? 'LDAP service bind succeeded.' : 'LDAP test failed.');
+                    result.replaceChildren();
+                    var title = document.createElement('strong');
+                    title.textContent = data.message || (data.ok ? 'LDAP service bind succeeded.' : 'LDAP test failed.');
+                    result.appendChild(title);
+                    if (data.hint) {
+                        var hint = document.createElement('p');
+                        hint.className = 'text-muted text-small';
+                        hint.textContent = data.hint;
+                        result.appendChild(hint);
+                    }
                 })
-                .catch(function () {
+                .catch(function (error) {
                     result.className = 'alert alert--error';
-                    result.textContent = 'LDAP test request failed. Check application logs.';
+                    result.replaceChildren();
+                    var title = document.createElement('strong');
+                    var hint = document.createElement('p');
+                    hint.className = 'text-muted text-small';
+                    if (error && error.name === 'AbortError') {
+                        title.textContent = 'LDAP test timed out in the browser.';
+                        hint.textContent = 'Verify host, port, firewall, and CA certificate path. Increase Timeout only after basic connectivity works.';
+                    } else {
+                        title.textContent = 'LDAP test request failed.';
+                        hint.textContent = 'Check /var/log/proxyfusion/error.log and Nginx/PHP-FPM logs.';
+                    }
+                    result.appendChild(title);
+                    result.appendChild(hint);
                 })
                 .finally(function () {
+                    window.clearTimeout(abortTimer);
                     ldapTestButton.disabled = false;
                 });
         });

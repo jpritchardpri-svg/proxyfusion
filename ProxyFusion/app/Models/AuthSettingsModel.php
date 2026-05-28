@@ -66,7 +66,7 @@ final class AuthSettingsModel
             'group_attribute' => trim((string) ($input['group_attribute'] ?? 'memberOf')) ?: 'memberOf',
             'require_valid_cert' => !empty($input['require_valid_cert']) ? 1 : 0,
             'ca_cert' => trim((string) ($input['ca_cert'] ?? '')),
-            'timeout' => max(1, min(60, (int) ($input['timeout'] ?? 5))),
+            'timeout' => max(1, min(15, (int) ($input['timeout'] ?? 5))),
         ];
 
         $config = Config::all();

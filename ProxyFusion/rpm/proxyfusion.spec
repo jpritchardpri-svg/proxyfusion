@@ -81,10 +81,10 @@ done
 chown -R %{app_user}:%{web_user} %{install_root}/storage
 chown -R %{app_user}:%{app_user} %{install_root}/config
 chown -R %{app_user}:%{web_user} /var/log/proxyfusion
-chown -R %{app_user}:%{web_user} /var/backups/proxyfusion/config
+chown -R %{app_user}:%{web_user} /var/backups/proxyfusion
 chmod 0750 %{install_root}/storage %{install_root}/storage/sessions
 chmod 0750 /var/log/proxyfusion
-chmod 0750 /var/backups/proxyfusion/config
+chmod 0750 /var/backups/proxyfusion /var/backups/proxyfusion/config
 chmod 0640 /var/log/proxyfusion/*.log
 chown root:%{web_user} %{install_root}
 chmod 0750 %{install_root}

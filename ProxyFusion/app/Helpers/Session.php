@@ -88,6 +88,17 @@ final class Session
     }
 
     /**
+     * Release the session lock before slow operations (LDAP tests, etc.).
+     */
+    public static function writeClose(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+            self::$started = false;
+        }
+    }
+
+    /**
      * @param mixed $default
      * @return mixed
      */

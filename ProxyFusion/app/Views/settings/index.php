@@ -74,6 +74,22 @@ $allowedGroups = $old['allowed_groups'] ?? implode("\n", is_array($ldap['allowed
         <p class="text-muted">Configure the GUI authentication driver and FreeIPA/LDAP directory settings.</p>
 
         <div class="card card--wide">
+            <div class="alert alert--info">
+                <strong>FreeIPA / LDAP quick reference</strong>
+                <ul class="help-list">
+                    <li><strong>LDAP Host</strong> — IPA server FQDN (for example <code>ipa.example.com</code>), not the ProxyFusion host.</li>
+                    <li><strong>Port / SSL</strong> — FreeIPA LDAPS is usually port <code>636</code> with <strong>Use SSL</strong> enabled. Use port <code>389</code> + StartTLS only if your directory requires it.</li>
+                    <li><strong>Base DN</strong> — User search base, typically <code>cn=accounts,dc=example,dc=com</code>.</li>
+                    <li><strong>User DN Template</strong> — Optional direct bind path with <code>%s</code> for username, for example <code>uid=%s,cn=users,cn=accounts,dc=example,dc=com</code>. Leave blank to use User Filter search instead.</li>
+                    <li><strong>Bind DN</strong> — Service account DN used to read users before login, for example <code>uid=proxyfusion,cn=users,cn=accounts,dc=example,dc=com</code>.</li>
+                    <li><strong>Bind Password</strong> — Service account password. Required for <em>Test LDAP Bind</em> unless a password is already saved.</li>
+                    <li><strong>User Filter</strong> — LDAP filter with <code>%s</code> replaced by the login name. Default: <code>(&(uid=%s)(objectClass=person))</code>.</li>
+                    <li><strong>Allowed Groups</strong> — One IPA group CN per line (for example <code>proxyfusion-admins</code>). Empty allows any authenticated LDAP user.</li>
+                    <li><strong>CA Certificate Path</strong> — PEM file for TLS verification. FreeIPA default: <code>/etc/ipa/ca.crt</code>.</li>
+                    <li><strong>Timeout</strong> — LDAP network and bind timeout in seconds (1–15). Failures should return quickly instead of hanging the web UI.</li>
+                </ul>
+            </div>
+
             <form method="post" action="<?= url('/settings/authentication') ?>" class="form form--grid" id="auth-settings-form">
                 <?= $csrfField ?>
 
@@ -89,12 +105,14 @@ $allowedGroups = $old['allowed_groups'] ?? implode("\n", is_array($ldap['allowed
 
                 <div class="form-group">
                     <label for="host">LDAP Host</label>
-                    <input type="text" id="host" name="host" maxlength="255" value="<?= e((string) ($old['host'] ?? $ldap['host'] ?? '')) ?>">
+                    <input type="text" id="host" name="host" maxlength="255" placeholder="ipa.example.com" value="<?= e((string) ($old['host'] ?? $ldap['host'] ?? '')) ?>">
+                    <p class="text-muted text-small">Directory server FQDN reachable from this ProxyFusion host.</p>
                 </div>
 
                 <div class="form-group">
                     <label for="port">LDAP Port</label>
                     <input type="number" id="port" name="port" min="1" max="65535" value="<?= e((string) ($old['port'] ?? $ldap['port'] ?? 636)) ?>">
+                    <p class="text-muted text-small">Use <code>636</code> for LDAPS, <code>389</code> for StartTLS/plain LDAP.</p>
                 </div>
 
                 <div class="form-group form-group--checkbox">
@@ -107,17 +125,20 @@ $allowedGroups = $old['allowed_groups'] ?? implode("\n", is_array($ldap['allowed
 
                 <div class="form-group form-actions--full">
                     <label for="base_dn">Base DN</label>
-                    <input type="text" id="base_dn" name="base_dn" maxlength="255" value="<?= e((string) ($old['base_dn'] ?? $ldap['base_dn'] ?? '')) ?>">
+                    <input type="text" id="base_dn" name="base_dn" maxlength="255" placeholder="cn=accounts,dc=example,dc=com" value="<?= e((string) ($old['base_dn'] ?? $ldap['base_dn'] ?? '')) ?>">
+                    <p class="text-muted text-small">Search base for user lookups when User DN Template is empty.</p>
                 </div>
 
                 <div class="form-group form-actions--full">
                     <label for="user_dn_template">User DN Template</label>
-                    <input type="text" id="user_dn_template" name="user_dn_template" maxlength="255" value="<?= e((string) ($old['user_dn_template'] ?? $ldap['user_dn_template'] ?? '')) ?>">
+                    <input type="text" id="user_dn_template" name="user_dn_template" maxlength="255" placeholder="uid=%s,cn=users,cn=accounts,dc=example,dc=com" value="<?= e((string) ($old['user_dn_template'] ?? $ldap['user_dn_template'] ?? '')) ?>">
+                    <p class="text-muted text-small">Optional. Use <code>%s</code> as the login name placeholder.</p>
                 </div>
 
                 <div class="form-group form-actions--full">
                     <label for="bind_dn">Bind DN</label>
-                    <input type="text" id="bind_dn" name="bind_dn" maxlength="255" value="<?= e((string) ($old['bind_dn'] ?? $ldap['bind_dn'] ?? '')) ?>">
+                    <input type="text" id="bind_dn" name="bind_dn" maxlength="255" placeholder="uid=proxyfusion,cn=users,cn=accounts,dc=example,dc=com" value="<?= e((string) ($old['bind_dn'] ?? $ldap['bind_dn'] ?? '')) ?>">
+                    <p class="text-muted text-small">Read-only service account DN used for directory searches and the bind test.</p>
                 </div>
 
                 <div class="form-group form-actions--full">
@@ -128,6 +149,7 @@ $allowedGroups = $old['allowed_groups'] ?? implode("\n", is_array($ldap['allowed
                 <div class="form-group form-actions--full">
                     <label for="user_filter">User Filter</label>
                     <input type="text" id="user_filter" name="user_filter" maxlength="255" value="<?= e((string) ($old['user_filter'] ?? $ldap['user_filter'] ?? '(&(uid=%s)(objectClass=person))')) ?>">
+                    <p class="text-muted text-small">Used when User DN Template is empty. Must contain <code>%s</code> for the username.</p>
                 </div>
 
                 <div class="form-group form-actions--full">
@@ -143,12 +165,14 @@ $allowedGroups = $old['allowed_groups'] ?? implode("\n", is_array($ldap['allowed
 
                 <div class="form-group">
                     <label for="timeout">Timeout (seconds)</label>
-                    <input type="number" id="timeout" name="timeout" min="1" max="60" value="<?= e((string) ($old['timeout'] ?? $ldap['timeout'] ?? 5)) ?>">
+                    <input type="number" id="timeout" name="timeout" min="1" max="15" value="<?= e((string) ($old['timeout'] ?? $ldap['timeout'] ?? 5)) ?>">
+                    <p class="text-muted text-small">Maximum wait for LDAP connect and bind (1–15).</p>
                 </div>
 
                 <div class="form-group form-actions--full">
                     <label for="ca_cert">CA Certificate Path</label>
-                    <input type="text" id="ca_cert" name="ca_cert" maxlength="255" value="<?= e((string) ($old['ca_cert'] ?? $ldap['ca_cert'] ?? '')) ?>">
+                    <input type="text" id="ca_cert" name="ca_cert" maxlength="255" placeholder="/etc/ipa/ca.crt" value="<?= e((string) ($old['ca_cert'] ?? $ldap['ca_cert'] ?? '')) ?>">
+                    <p class="text-muted text-small">Required when TLS validation is enabled. Must be readable by the PHP-FPM user.</p>
                 </div>
 
                 <div class="form-group form-group--checkbox">

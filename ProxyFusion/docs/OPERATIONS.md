@@ -114,6 +114,18 @@ Runtime tables are never written directly.
 
 Manage backups from the **Backups** page in the GUI or download/import JSON files for off-host retention.
 
+Download files are stored flat under `/var/backups/proxyfusion/config/` (for example `instance-1-pre-change-20260528-140534.json`). PHP-FPM `open_basedir` must include `/var/backups/proxyfusion` (not only the `config/` subdirectory).
+
+If backups fail with an `open_basedir` error on an existing host:
+
+```bash
+sudo mkdir -p /var/backups/proxyfusion/config
+sudo chown -R proxyfusion:nginx /var/backups/proxyfusion
+sudo chmod 0750 /var/backups/proxyfusion /var/backups/proxyfusion/config
+sudo sed -i 's|/var/backups/proxyfusion/config|/var/backups/proxyfusion|g' /etc/php-fpm.d/proxyfusion.conf
+sudo systemctl restart php-fpm
+```
+
 ## ProxySQL Safety
 
 - Keep ProxySQL Admin bound to localhost unless a dedicated management network is required.

@@ -7,6 +7,7 @@ set -euo pipefail
 DOMAIN="proxyfusion.local"
 INSTALL_ROOT="/opt/proxyfusion"
 LOG_DIR="/var/log/proxyfusion"
+BACKUP_ROOT="/var/backups/proxyfusion"
 BACKUP_DIR="/var/backups/proxyfusion/config"
 NGINX_CONF="/etc/nginx/conf.d/proxyfusion.conf"
 PHP_FPM_SOCK="/run/php-fpm/proxyfusion.sock"
@@ -137,8 +138,8 @@ init_log_dir() {
 
 init_backup_dir() {
     mkdir -p "${BACKUP_DIR}"
-    chown -R "${APP_USER}:${WEB_USER}" "${BACKUP_DIR}"
-    chmod 0750 "${BACKUP_DIR}"
+    chown -R "${APP_USER}:${WEB_USER}" "${BACKUP_ROOT}"
+    chmod 0750 "${BACKUP_ROOT}" "${BACKUP_DIR}"
     log "Backup directory initialized at ${BACKUP_DIR}"
 }
 
@@ -186,8 +187,8 @@ apply_runtime_permissions() {
     chmod 0750 "${LOG_DIR}"
     chmod 0640 "${LOG_DIR}"/*.log
 
-    chown -R "${APP_USER}:${WEB_USER}" "${BACKUP_DIR}"
-    chmod 0750 "${BACKUP_DIR}"
+    chown -R "${APP_USER}:${WEB_USER}" "${BACKUP_ROOT}"
+    chmod 0750 "${BACKUP_ROOT}" "${BACKUP_DIR}"
 
     chown -R root:"${WEB_USER}" "${INSTALL_ROOT}/install" "${INSTALL_ROOT}/scripts"
     chmod 0750 "${INSTALL_ROOT}/install" "${INSTALL_ROOT}/scripts"
@@ -224,7 +225,7 @@ pm.max_children = 10
 pm.start_servers = 2
 pm.min_spare_servers = 1
 pm.max_spare_servers = 3
-php_admin_value[open_basedir] = ${INSTALL_ROOT}/app:${INSTALL_ROOT}/config:${INSTALL_ROOT}/public:${INSTALL_ROOT}/assets:${INSTALL_ROOT}/storage:${LOG_DIR}:${BACKUP_DIR}:/etc/ipa:/etc/pki/ipa:/tmp
+php_admin_value[open_basedir] = ${INSTALL_ROOT}/app:${INSTALL_ROOT}/config:${INSTALL_ROOT}/public:${INSTALL_ROOT}/assets:${INSTALL_ROOT}/storage:${LOG_DIR}:${BACKUP_ROOT}:/etc/ipa:/etc/pki/ipa:/tmp
 php_admin_flag[expose_php] = off
 php_admin_flag[display_errors] = off
 php_admin_value[session.use_strict_mode] = 1
@@ -279,6 +280,7 @@ ${allow_rules}        deny all;
 
     location ~ \\.php\$ {
         include fastcgi_params;
+        fastcgi_read_timeout 30s;
         fastcgi_pass unix:${PHP_FPM_SOCK};
         fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
         fastcgi_param HTTPS \$https if_not_empty;
