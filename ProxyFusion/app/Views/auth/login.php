@@ -18,7 +18,7 @@
         </div>
         <div class="form-group">
             <label for="password">Password</label>
-            <input type="password" id="password" name="password" required autocomplete="current-password" minlength="<?= ($usesLdap ?? false) && ($authDriver ?? 'local') === 'ldap' ? 1 : 12 ?>">
+            <input type="password" id="password" name="password" required autocomplete="current-password" maxlength="128">
         </div>
         <button type="submit" class="btn btn--primary btn--block">Sign In</button>
     </form>

@@ -81,11 +81,7 @@ final class AuthModel
      */
     public static function passwordValidationRules(): string
     {
-        if (self::usesLdap() && self::authDriver() === 'ldap') {
-            return 'required|string|min:1|max:128';
-        }
-
-        return 'required|string|min:12|max:128';
+        return 'required|string|min:1|max:128';
     }
 
     private function attemptLocal(string $username, string $password): bool
